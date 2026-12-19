@@ -37,6 +37,22 @@ export function citationField(items: ZoteroItem[], citationId = randomId()): str
   return `<a href="${DOCS_URL}">${escapeHtml(citationCode(items, citationId))}</a>`;
 }
 
+/**
+ * A citation as a Word field, in the HTML Word itself writes to the clipboard. Word turns it into
+ * an ADDIN field on paste, and Zotero → Refresh in Word treats any field whose code starts with
+ * "ADDIN ZOTERO_" as a citation (zotero-word-for-mac-integration, field.m). Browsers ignore the
+ * conditional comments and show the label. "--" can't appear inside a comment, so the second
+ * hyphen of each pair becomes an entity, which Word decodes.
+ */
+export function wordField(code: string, label: string): string {
+  const fieldCode = escapeHtml(`ADDIN ZOTERO_${code}`).replace(/-(?=-)/g, "&#45;");
+  return (
+    `<!--[if supportFields]><span style='mso-element:field-begin'></span> ${fieldCode} ` +
+    `<span style='mso-element:field-separator'></span><![endif]-->${escapeHtml(label)}` +
+    `<!--[if supportFields]><span style='mso-element:field-end'></span><![endif]-->`
+  );
+}
+
 export function stripFrontmatter(text: string): string {
   const m = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/.exec(text);
   return m ? text.slice(m[0].length) : text;

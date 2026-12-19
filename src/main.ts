@@ -80,7 +80,7 @@ export default class ZotsidianPlugin extends Plugin {
     });
     this.addCommand({
       id: "copy-google-docs",
-      name: "Copy for Google Docs",
+      name: "Copy with citations",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -286,12 +286,13 @@ export default class ZotsidianPlugin extends Plugin {
       new Notice("Nothing to copy: the note has no text.");
       return;
     }
+    // Google Docs reads the slice; Word reads the HTML, whose citations are Word fields.
     // Docs' soft line break is a vertical tab; other apps get a plain newline.
     const plain = result.text.replace(/\u000b/g, "\n");
     const data = { "text/plain": plain, "text/html": result.html, [SLICE_MIME]: result.slice };
     let msg =
-      `Copied. Paste it anywhere in a Google Doc. The Zotero Connector links the citations; ` +
-      `then choose Zotero → Refresh to format and number them.`;
+      `Copied. Paste it anywhere in a Google Doc or Word document, ` +
+      `then choose Zotero → Refresh to format and number the citations.`;
     if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
     // Chromium's copy is invisible to Safari, so on macOS add the entry Safari reads. The
     // clipboard is rewritten while that runs, so say "Copied" only once it's done.
@@ -330,7 +331,7 @@ export default class ZotsidianPlugin extends Plugin {
       // The browser only lets a page write the clipboard right after a keypress or click, and
       // waiting on Zotero can outlast that. A click on this button is a fresh one.
       const fragment = createFragment((f) => {
-        f.createDiv({ text: "Your note is ready for Google Docs." });
+        f.createDiv({ text: "Your note is ready to paste." });
         const button = f.createEl("button", { text: "Copy", cls: "mod-cta" });
         button.addEventListener("click", (event) => {
           event.stopPropagation();

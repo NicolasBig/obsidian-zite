@@ -8,6 +8,7 @@ import {
   stripFrontmatter,
   tokenizeCitations,
   transferDocument,
+  wordField,
 } from "../src/transfer.ts";
 
 function item(key: string, groupId: string | null = null): ZoteroItem {
@@ -119,4 +120,32 @@ test("bibliography setting off leaves out the heading and field but keeps citati
   assert.ok(html.includes(field));
   assert.match(html, /<p><a href="https:\/\/www\.zotero\.org\/google-docs\/\?">DOCUMENT_PREFERENCES /);
   assert.ok(html.startsWith('<!DOCTYPE html><html><head><meta charset="utf-8"><title>N</title></head><body><p>ZOTERO_TRANSFER_DOCUMENT</p>'));
+});
+
+function unescapeHtml(s: string): string {
+  return s
+    .replace(/&#45;/g, "-")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+test("wordField writes a Word ADDIN field whose code Word decodes back to Zotero's", () => {
+  const code = 'ITEM CSL_CITATION {"title":"a -- b <c> & \\"d\\" ---"}';
+  const html = wordField(code, "Lee & Smith, 2019");
+  const m =
+    /^<!--\[if supportFields\]><span style='mso-element:field-begin'><\/span> (.*) <span style='mso-element:field-separator'><\/span><!\[endif\]-->(.*)<!--\[if supportFields\]><span style='mso-element:field-end'><\/span><!\[endif\]-->$/.exec(
+      html,
+    );
+  assert.ok(m, html);
+  assert.equal(unescapeHtml(m[1]), `ADDIN ZOTERO_${code}`);
+  assert.equal(m[2], "Lee &amp; Smith, 2019");
+});
+
+test("wordField leaves no -- inside the conditional comments", () => {
+  const html = wordField("ITEM CSL_CITATION {\"t\":\"x--y---z\"}", "L");
+  const comments = html.match(/<!--([\s\S]*?)-->/g) ?? [];
+  assert.equal(comments.length, 2);
+  for (const c of comments) assert.ok(!c.slice(4, -3).includes("--"), c);
 });

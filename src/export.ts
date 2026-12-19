@@ -7,6 +7,7 @@ import {
   TOKEN_RE,
   type Tokenized,
   escapeHtml,
+  wordField,
   replaceTokens,
   stripFrontmatter,
   tokenizeCitations,
@@ -109,7 +110,7 @@ export interface DocsClipResult {
   slice: string;
   /** Plain text of what Docs inserts */
   text: string;
-  /** The note as HTML with citation labels, for apps that don't read the slice */
+  /** The note as HTML, each citation a Word field showing its label; Word reads this, Docs reads the slice */
   html: string;
   citations: number;
   missing: string[];
@@ -121,7 +122,10 @@ export async function buildDocsClip(app: App, file: TFile, cache: ItemCache): Pr
   const { codes, labels } = note.tokens;
   const cites = codes.map((code, i) => (code ? { code, label: labels[i] } : undefined));
   const slice = buildSlice(noteBlocks(note.container, cites));
-  const html = note.container.innerHTML.replace(TOKEN_RE, (_, n) => escapeHtml(labels[Number(n)] ?? ""));
+  const html = note.container.innerHTML.replace(TOKEN_RE, (_, n) => {
+    const i = Number(n);
+    return codes[i] ? wordField(codes[i], labels[i] ?? "") : escapeHtml(labels[i] ?? "");
+  });
   return { slice: slice.json, text: slice.text, html, citations: note.citations, missing: note.tokens.missing };
 }
 
