@@ -1,0 +1,110 @@
+/**
+ * Zotero's transfer-document format, which the Zotero Google Docs integration turns into live
+ * citations on Zotero → Refresh. Pure functions, so they can be tested without Obsidian.
+ */
+import { type CitationIndex, type ItemRef } from "./citations.ts";
+import { type ZoteroItem } from "./csl.ts";
+
+const DOCS_URL = "https://www.zotero.org/google-docs/?";
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function randomId(): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let s = "";
+  for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+export function citationField(items: ZoteroItem[], citationId = randomId()): string {
+  const json = {
+    citationID: citationId,
+    properties: { formattedCitation: "", plainCitation: "", noteIndex: 0 },
+    citationItems: items.map((item) => ({
+      id: item.ref.key,
+      uris: [`http://zotero.org/${item.libraryPath}/items/${item.ref.key}`],
+      itemData: item.csl,
+    })),
+    schema: "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
+  };
+  return `<a href="${DOCS_URL}">ITEM CSL_CITATION ${escapeHtml(JSON.stringify(json))}</a>`;
+}
+
+export function stripFrontmatter(text: string): string {
+  const m = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/.exec(text);
+  return m ? text.slice(m[0].length) : text;
+}
+
+export interface Tokenized {
+  /** The note with each citation replaced by a plain-text token */
+  markdown: string;
+  /** Citation field HTML for each token */
+  fields: string[];
+  /** Link text of citations Zotero did not return */
+  missing: string[];
+}
+
+const TOKEN_RE = /OBSTEROCITE(\d+)X/g;
+
+/** Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped. */
+export function tokenizeCitations(
+  text: string,
+  index: CitationIndex,
+  getItem: (ref: ItemRef) => ZoteroItem | undefined,
+): Tokenized {
+  const missing: string[] = [];
+  const fields: string[] = [];
+  let md = text;
+  for (let i = index.groups.length - 1; i >= 0; i--) {
+    const group = index.groups[i];
+    const items: ZoteroItem[] = [];
+    for (const link of group.links) {
+      const item = getItem(link.item);
+      if (item) items.push(item);
+      else missing.unshift(link.text);
+    }
+    fields[i] = items.length ? citationField(items) : "";
+    const token = items.length ? `OBSTEROCITE${i}X` : "";
+    // A citation with nothing left to cite also drops the space before it.
+    const from = items.length ? group.from : group.from - /[ \t]*$/.exec(md.slice(0, group.from))![0].length;
+    md = md.slice(0, from) + token + md.slice(group.to);
+  }
+  return { markdown: md, fields, missing: [...new Set(missing)] };
+}
+
+export function replaceTokens(html: string, fields: string[]): string {
+  return html.replace(TOKEN_RE, (_, n) => fields[Number(n)] ?? "");
+}
+
+export interface DocumentOptions {
+  title: string;
+  bodyHtml: string;
+  hasCitations: boolean;
+  bibliographyHeading: string;
+  styleId: string;
+  zoteroVersion: string;
+}
+
+export function transferDocument(o: DocumentOptions): string {
+  const style = o.styleId.startsWith("http") ? o.styleId : `http://www.zotero.org/styles/${o.styleId}`;
+  const prefs =
+    `<data data-version="3" zotero-version="${escapeHtml(o.zoteroVersion || "7.0")}">` +
+    `<session id="${randomId()}"/>` +
+    `<style id="${escapeHtml(style)}" hasBibliography="1" bibliographyStyleHasBeenSet="0"/>` +
+    `<prefs><pref name="fieldType" value="Http"/></prefs></data>`;
+  // The importer removes exactly the first four paragraphs: marker, blank, instructions, blank.
+  return (
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(o.title)}</title></head><body>` +
+    `<p>ZOTERO_TRANSFER_DOCUMENT</p><p> </p>` +
+    `<p>Exported from Obsidian by Obstero. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
+    o.bodyHtml +
+    (o.hasCitations
+      ? (o.bibliographyHeading ? `<h2>${escapeHtml(o.bibliographyHeading)}</h2>` : "") +
+        `<p><a href="${DOCS_URL}">BIBL ${escapeHtml('{"uncited":[],"omitted":[],"custom":[]}')} CSL_BIBLIOGRAPHY</a></p>`
+      : "") +
+    `<p><a href="${DOCS_URL}">DOCUMENT_PREFERENCES ${escapeHtml(prefs)}</a></p>` +
+    `</body></html>`
+  );
+}

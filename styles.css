@@ -1,0 +1,67 @@
+.obstero-cite {
+  color: var(--link-color);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.obstero-cite:hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+.obstero-bibliography {
+  margin-top: 2em;
+  padding-top: 0.75em;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-smaller);
+}
+
+.obstero-bibliography-heading {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  margin-bottom: 0.5em;
+}
+
+.obstero-bibliography-error {
+  color: var(--text-error);
+  margin-bottom: 0.5em;
+}
+
+ol.obstero-bibliography-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.obstero-bibliography-entry {
+  display: grid;
+  grid-template-columns: 2.5em 1fr;
+  margin-bottom: 0.4em;
+}
+
+.obstero-bibliography-number {
+  color: var(--text-muted);
+}
+
+.obstero-bibliography-status {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.obstero-bibliography-links {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 1em;
+  font-size: var(--font-smallest);
+}
+
+.obstero-suggestion-meta,
+.obstero-suggestion-library {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.obstero-bibliography-links a {
+  white-space: nowrap;
+}

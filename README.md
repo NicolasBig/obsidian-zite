@@ -1,0 +1,47 @@
+# Obstero
+
+An Obsidian plugin for citing items from Zotero. It talks to Zotero's local API, so it needs Zotero 7 or later running on the same computer. It does not need Better BibTeX.
+
+## Setup
+
+1. In Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**.
+2. Build the plugin (`npm install && npm run build`) and copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/obstero/`.
+3. Enable Obstero under Settings → Community plugins.
+
+## How citations are stored
+
+Each citation is an ordinary Markdown link whose text you can read and whose URL points at the Zotero item:
+
+```markdown
+DNA is organized by protofibrils [Lee, Nat Commun, 2019](zotero://select/library/items/UJJS8NPL).
+Two at once [Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD) [Lande, Nature, 2007](zotero://select/library/items/3FTJ24XL).
+```
+
+- The link text is "first author, journal abbreviation, year".
+- Items in a group library use `zotero://select/groups/<group id>/items/<key>`.
+- Links separated only by spaces form one citation.
+- Nothing else is written to the note: no numbers, no frontmatter, no companion files. The note stays readable without the plugin.
+
+## Commands
+
+- **Insert citation**: search all your Zotero libraries by title, author or year and insert a citation link at the cursor.
+- **Export to Google Docs**: writes `<note> (Google Docs).html` next to the note. Upload it to Google Drive, open it with Google Docs, then choose Zotero → Refresh. Zotero turns each citation into a live Zotero citation and adds the bibliography.
+- **Reload citations from Zotero**: drops the cached entries, for example after editing an item in Zotero.
+
+## Display
+
+In reading view and live preview, each citation shows as a number such as `[1]` or `[1, 2]`, numbered in order of first appearance. Hovering shows the formatted reference, and clicking selects the item in Zotero. A bibliography with DOI and Zotero links appears at the bottom of the note. In live preview, moving the cursor into a citation shows its source so you can edit it.
+
+Citations inside embedded notes (`![[Other note]]`) and hover previews keep their readable link text instead of numbers, because their numbering would clash with the host note's. Links in frontmatter, code, `%% %%` comments and HTML comments are ignored.
+
+The citation style (default `nature`) and the bibliography heading are in the plugin settings. Any style ID from [zotero.org/styles](https://www.zotero.org/styles) works; Zotero downloads it on first use.
+
+The first time you click a citation, Obsidian asks whether to open `zotero://` links. Tick "Always open zotero:// links" to stop the question.
+
+## Development
+
+```bash
+npm install
+npm run dev     # rebuilds main.js on change
+npm test        # citation parsing tests
+```

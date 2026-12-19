@@ -1,0 +1,26 @@
+{
+  "name": "obstero",
+  "version": "0.1.0",
+  "description": "Insert Zotero citations in Obsidian, render them as numbers with a bibliography, and export to Google Docs.",
+  "type": "module",
+  "main": "main.js",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "^5.9.0"
+  }
+}

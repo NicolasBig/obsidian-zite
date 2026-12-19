@@ -1,0 +1,102 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { indexCitations, itemId, type ItemRef } from "../src/citations.ts";
+import type { ZoteroItem } from "../src/csl.ts";
+import {
+  citationField,
+  replaceTokens,
+  stripFrontmatter,
+  tokenizeCitations,
+  transferDocument,
+} from "../src/transfer.ts";
+
+function item(key: string, groupId: string | null = null): ZoteroItem {
+  return {
+    ref: { groupId, key },
+    libraryPath: groupId ? `groups/${groupId}` : "users/42",
+    csl: { id: key, title: `Title <${key}> & "q"` },
+    bibHtml: "",
+    itemType: "journalArticle",
+  };
+}
+
+const A = "[Lee, Nat Commun, 2019](zotero://select/library/items/AAAAAAAA)";
+const B = "[Smith, Cell, 2020](zotero://select/groups/7/items/BBBBBBBB)";
+const X = "[Nobody, X, 2000](zotero://select/library/items/ZZZZZZZZ)";
+const known = new Map([item("AAAAAAAA"), item("BBBBBBBB", "7")].map((i) => [itemId(i.ref), i]));
+const lookup = (ref: ItemRef) => known.get(itemId(ref));
+
+function decode(field: string) {
+  const m = /^<a href="https:\/\/www\.zotero\.org\/google-docs\/\?">ITEM CSL_CITATION (.*)<\/a>$/.exec(field);
+  assert.ok(m, field);
+  const json = m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  return JSON.parse(json);
+}
+
+test("citation field carries zotero.org URIs and CSL data, HTML-escaped", () => {
+  const field = citationField([item("AAAAAAAA"), item("BBBBBBBB", "7")], "abcdefgh");
+  assert.ok(!field.slice(field.indexOf(">") + 1, -4).includes("<"), "no raw < inside the link text");
+  const json = decode(field);
+  assert.equal(json.citationID, "abcdefgh");
+  assert.deepEqual(json.properties, { formattedCitation: "", plainCitation: "", noteIndex: 0 });
+  assert.deepEqual(
+    json.citationItems.map((c: { id: string; uris: string[] }) => [c.id, c.uris[0]]),
+    [
+      ["AAAAAAAA", "http://zotero.org/users/42/items/AAAAAAAA"],
+      ["BBBBBBBB", "http://zotero.org/groups/7/items/BBBBBBBB"],
+    ],
+  );
+  assert.equal(json.citationItems[0].itemData.title, 'Title <AAAAAAAA> & "q"');
+});
+
+test("groups become one field each; unknown items drop with the space before them", () => {
+  const text = `One ${A} ${B}. Two ${X}. Three ${A}, ${X} ${B}.`;
+  const { markdown, fields, missing } = tokenizeCitations(text, indexCitations(text), lookup);
+  assert.equal(markdown, "One OBSTEROCITE0X. Two. Three OBSTEROCITE2X, OBSTEROCITE3X.");
+  assert.equal(fields[1], "");
+  assert.deepEqual(decode(fields[0]).citationItems.map((c: { id: string }) => c.id), ["AAAAAAAA", "BBBBBBBB"]);
+  assert.deepEqual(decode(fields[3]).citationItems.map((c: { id: string }) => c.id), ["BBBBBBBB"]);
+  assert.deepEqual(missing, ["Nobody, X, 2000"]);
+  assert.equal(replaceTokens("<p>x OBSTEROCITE2X y</p>", fields), `<p>x ${fields[2]} y</p>`);
+});
+
+test("strips frontmatter only at the start", () => {
+  assert.equal(stripFrontmatter("---\na: 1\n---\nBody\n---\nmore"), "Body\n---\nmore");
+  assert.equal(stripFrontmatter("Body\n---\na\n---\n"), "Body\n---\na\n---\n");
+});
+
+test("document has the four-paragraph header, bibliography and preferences", () => {
+  const html = transferDocument({
+    title: "N <1>",
+    bodyHtml: "<p>Body</p>",
+    hasCitations: true,
+    bibliographyHeading: "Works cited",
+    styleId: "apa",
+    zoteroVersion: "10.0.11",
+  });
+  const paras = [...html.matchAll(/<p>(.*?)<\/p>/g)].map((m) => m[1]);
+  assert.equal(paras[0], "ZOTERO_TRANSFER_DOCUMENT");
+  assert.equal(paras[1], " ");
+  assert.match(paras[2], /Zotero → Refresh/);
+  assert.equal(paras[3], " ");
+  assert.equal(paras[4], "Body");
+  assert.match(html, /<title>N &lt;1&gt;<\/title>/);
+  assert.match(html, /<h2>Works cited<\/h2><p><a href="https:\/\/www\.zotero\.org\/google-docs\/\?">BIBL \{&quot;uncited&quot;:\[\],&quot;omitted&quot;:\[\],&quot;custom&quot;:\[\]\} CSL_BIBLIOGRAPHY<\/a><\/p>/);
+  assert.match(html, /DOCUMENT_PREFERENCES &lt;data data-version=&quot;3&quot; zotero-version=&quot;10\.0\.11&quot;&gt;/);
+  assert.match(html, /style id=&quot;http:\/\/www\.zotero\.org\/styles\/apa&quot; hasBibliography=&quot;1&quot;/);
+  assert.ok(html.endsWith("</a></p></body></html>"));
+});
+
+test("no bibliography without citations", () => {
+  const html = transferDocument({
+    title: "N",
+    bodyHtml: "",
+    hasCitations: false,
+    bibliographyHeading: "References",
+    styleId: "http://www.zotero.org/styles/nature",
+    zoteroVersion: "",
+  });
+  assert.ok(!html.includes("CSL_BIBLIOGRAPHY"));
+  assert.match(html, /zotero-version=&quot;7\.0&quot;/);
+  assert.match(html, /styles\/nature&quot;/);
+});
