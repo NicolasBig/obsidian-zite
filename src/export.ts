@@ -28,18 +28,28 @@ export interface ExportOptions {
   zoteroVersion: () => string;
 }
 
+export interface TransferResult {
+  /** The Zotero transfer document */
+  html: string;
+  /** The note without frontmatter, for a plain-text clipboard fallback */
+  text: string;
+  citations: number;
+  missing: string[];
+}
+
 export interface ExportResult {
   path: string;
   citations: number;
   missing: string[];
 }
 
-export async function exportToGoogleDocs(
+/** Renders the note into Zotero's transfer format, for the file export and the clipboard copy. */
+export async function buildTransferDocument(
   app: App,
   file: TFile,
   cache: ItemCache,
   options: ExportOptions,
-): Promise<ExportResult> {
+): Promise<TransferResult> {
   const text = stripFrontmatter(await app.vault.read(file));
   const index = indexCitations(text);
   await cache.load(index.items);
@@ -64,12 +74,21 @@ export async function exportToGoogleDocs(
     styleId: options.styleId,
     zoteroVersion: options.zoteroVersion(),
   });
+  return { html, text, citations: index.groups.length, missing };
+}
 
+export async function exportToGoogleDocs(
+  app: App,
+  file: TFile,
+  cache: ItemCache,
+  options: ExportOptions,
+): Promise<ExportResult> {
+  const { html, citations, missing } = await buildTransferDocument(app, file, cache, options);
   const dir = file.parent && file.parent.path !== "/" ? `${file.parent.path}/` : "";
   const path = normalizePath(`${dir}${file.basename} (Google Docs).html`);
   const existing = app.vault.getAbstractFileByPath(path);
   if (existing instanceof TFile) await app.vault.modify(existing, html);
   else await app.vault.create(path, html);
 
-  return { path, citations: index.groups.length, missing };
+  return { path, citations, missing };
 }

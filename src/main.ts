@@ -14,7 +14,8 @@ import { type CitationIndex, citationLinkAt, indexCitations, itemId } from "./ci
 import { ItemCache } from "./cache.ts";
 import { copyItemKey } from "./copy.ts";
 import { CITATION_FORMATS, type CitationFormat, isCitationFormat } from "./display.ts";
-import { EXPORT_CLASS, exportToGoogleDocs } from "./export.ts";
+import { writeHtml } from "./clipboard.ts";
+import { EXPORT_CLASS, type ExportOptions, buildTransferDocument, exportToGoogleDocs } from "./export.ts";
 import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
 import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
@@ -81,6 +82,16 @@ export default class ZotsidianPlugin extends Plugin {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
         if (!checking) void this.exportGoogleDocs(file);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "copy-google-docs",
+      name: "Copy for Google Docs (Zotero transfer)",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) void this.copyGoogleDocs(file);
         return true;
       },
     });
@@ -208,12 +219,7 @@ export default class ZotsidianPlugin extends Plugin {
   private async exportGoogleDocs(file: TFile): Promise<void> {
     const notice = new Notice("Exporting for Google Docs…", 0);
     try {
-      const result = await exportToGoogleDocs(this.app, file, this.cache, {
-        styleId: this.settings.style,
-        includeBibliography: this.settings.exportBibliography,
-        bibliographyHeading: this.settings.bibliographyHeading,
-        zoteroVersion: () => this.client.zoteroVersion,
-      });
+      const result = await exportToGoogleDocs(this.app, file, this.cache, this.exportOptions());
       notice.hide();
       let msg =
         `Saved ${result.path}. Upload it to Google Drive, open it with Google Docs, ` +
@@ -225,6 +231,33 @@ export default class ZotsidianPlugin extends Plugin {
     } catch (e) {
       notice.hide();
       new Notice(`Export failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
+    }
+  }
+
+  private exportOptions(): ExportOptions {
+    return {
+      styleId: this.settings.style,
+      includeBibliography: this.settings.exportBibliography,
+      bibliographyHeading: this.settings.bibliographyHeading,
+      zoteroVersion: () => this.client.zoteroVersion,
+    };
+  }
+
+  private async copyGoogleDocs(file: TFile): Promise<void> {
+    const notice = new Notice("Copying for Google Docs…", 0);
+    try {
+      const result = await buildTransferDocument(this.app, file, this.cache, this.exportOptions());
+      await writeHtml(result.html, result.text);
+      notice.hide();
+      // Zotero converts the transfer format only when it opens the Doc: anywhere else it stays raw text.
+      let msg =
+        `Copied. Paste it into a new, empty Google Doc, then choose Zotero → Refresh. ` +
+        `To use it in another Doc, copy the converted text from there; Zotero keeps the citations live.`;
+      if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
+      new Notice(msg, 15000);
+    } catch (e) {
+      notice.hide();
+      new Notice(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
     }
   }
 
