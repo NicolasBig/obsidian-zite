@@ -1,6 +1,6 @@
 {
-  "id": "obstero",
-  "name": "Obstero",
+  "id": "zotsidian",
+  "name": "Zotsidian",
   "version": "0.1.0",
   "minAppVersion": "1.5.0",
   "description": "Insert Zotero citations, render them as numbered references with a bibliography, and export to Google Docs.",

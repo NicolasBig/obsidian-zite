@@ -7,18 +7,18 @@ import { CitationModal } from "./modal.ts";
 import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
 import { ZoteroClient } from "./zotero.ts";
 
-interface ObsteroSettings {
+interface ZotsidianSettings {
   style: string;
   bibliographyHeading: string;
 }
 
-const DEFAULT_SETTINGS: ObsteroSettings = {
+const DEFAULT_SETTINGS: ZotsidianSettings = {
   style: "nature",
   bibliographyHeading: "References",
 };
 
-export default class ObsteroPlugin extends Plugin {
-  settings: ObsteroSettings = DEFAULT_SETTINGS;
+export default class ZotsidianPlugin extends Plugin {
+  settings: ZotsidianSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
   /** Citation order last used in reading view, per file, to spot sections numbered with a stale order */
@@ -57,7 +57,7 @@ export default class ObsteroPlugin extends Plugin {
       callback: () => this.cache.clear(),
     });
 
-    this.addSettingTab(new ObsteroSettingTab(this.app, this));
+    this.addSettingTab(new ZotsidianSettingTab(this.app, this));
   }
 
   onunload(): void {
@@ -169,13 +169,13 @@ function isLastSection(info: { text: string; lineEnd: number }): boolean {
   return lines.slice(info.lineEnd + 1).every((l) => l.trim() === "");
 }
 
-class ObsteroSettingTab extends PluginSettingTab {
+class ZotsidianSettingTab extends PluginSettingTab {
   private styleTimer: number | null = null;
   private commitStyle: (() => void) | null = null;
 
   constructor(
     app: App,
-    private plugin: ObsteroPlugin,
+    private plugin: ZotsidianPlugin,
   ) {
     super(app, plugin);
   }

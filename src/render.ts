@@ -47,7 +47,7 @@ export function renderCitation(
   cache: ItemCache,
 ): HTMLElement {
   const nums = group.refs.map((r) => index.numbers.get(itemId(r)) ?? 0);
-  const el = createSpan({ cls: "obstero-cite", text: `[${formatNumbers(nums)}]` });
+  const el = createSpan({ cls: "zotsidian-cite", text: `[${formatNumbers(nums)}]` });
   const order = group.refs.map((_, i) => i).sort((a, b) => nums[a] - nums[b]);
   const unique = [...new Set(order.map((i) => tooltipText(group.refs[i], nums[i], cache, group.texts[i])))];
   setTooltip(el, unique.join("\n\n"), { placement: "top" });
@@ -61,29 +61,29 @@ export function renderCitation(
 }
 
 export function renderBibliography(index: CitationIndex, cache: ItemCache, heading: string): HTMLElement {
-  const root = createDiv({ cls: "obstero-bibliography" });
-  root.createDiv({ cls: "obstero-bibliography-heading", text: heading });
-  if (cache.lastError) root.createDiv({ cls: "obstero-bibliography-error", text: cache.lastError });
+  const root = createDiv({ cls: "zotsidian-bibliography" });
+  root.createDiv({ cls: "zotsidian-bibliography-heading", text: heading });
+  if (cache.lastError) root.createDiv({ cls: "zotsidian-bibliography-error", text: cache.lastError });
   const fallback = fallbackTexts(index);
-  const list = root.createEl("ol", { cls: "obstero-bibliography-list" });
+  const list = root.createEl("ol", { cls: "zotsidian-bibliography-list" });
   index.items.forEach((ref, i) => {
-    const li = list.createEl("li", { cls: "obstero-bibliography-entry" });
-    li.createSpan({ cls: "obstero-bibliography-number", text: `[${i + 1}]` });
-    const body = li.createSpan({ cls: "obstero-bibliography-text" });
+    const li = list.createEl("li", { cls: "zotsidian-bibliography-entry" });
+    li.createSpan({ cls: "zotsidian-bibliography-number", text: `[${i + 1}]` });
+    const body = li.createSpan({ cls: "zotsidian-bibliography-text" });
     const item = cache.get(ref);
     if (item?.bibHtml) {
       body.appendChild(sanitizeHTMLToDom(item.bibHtml));
     } else {
       body.setText(fallback.get(itemId(ref)) ?? ref.key);
-      body.createSpan({ cls: "obstero-bibliography-status", text: STATUS[cache.state(ref)] });
+      body.createSpan({ cls: "zotsidian-bibliography-status", text: STATUS[cache.state(ref)] });
     }
-    const links = li.createSpan({ cls: "obstero-bibliography-links" });
+    const links = li.createSpan({ cls: "zotsidian-bibliography-links" });
     const doi = item?.csl.DOI;
     if (doi) {
       const url = `https://doi.org/${encodeURI(doi)}`;
       links.createEl("a", { text: `doi:${doi}`, href: url, cls: "external-link" });
     }
-    links.createEl("a", { text: "Zotero", href: itemUri(ref), cls: "external-link obstero-zotero-link" });
+    links.createEl("a", { text: "Zotero", href: itemUri(ref), cls: "external-link zotsidian-zotero-link" });
   });
   root.querySelectorAll("a").forEach((a) =>
     a.addEventListener("click", (e) => {

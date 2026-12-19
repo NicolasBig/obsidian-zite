@@ -62,8 +62,8 @@ export class CitationModal extends SuggestModal<Result> {
   }
 
   renderSuggestion({ item, libraryName }: Result, el: HTMLElement): void {
-    el.addClass("obstero-suggestion");
-    el.createDiv({ cls: "obstero-suggestion-title", text: item.csl.title ?? "Untitled" });
+    el.addClass("zotsidian-suggestion");
+    el.createDiv({ cls: "zotsidian-suggestion-title", text: item.csl.title ?? "Untitled" });
     const names = (item.csl.author ?? [])
       .slice(0, 3)
       .map((a) => a.family ?? a.literal ?? "")
@@ -71,8 +71,8 @@ export class CitationModal extends SuggestModal<Result> {
     const more = (item.csl.author?.length ?? 0) > 3 ? " et al." : "";
     const container = item.csl["container-title"] ?? "";
     const meta = [names.join(", ") + more, container, year(item.csl)].filter(Boolean).join(" · ");
-    el.createDiv({ cls: "obstero-suggestion-meta", text: meta });
-    if (libraryName) el.createDiv({ cls: "obstero-suggestion-library", text: libraryName });
+    el.createDiv({ cls: "zotsidian-suggestion-meta", text: meta });
+    if (libraryName) el.createDiv({ cls: "zotsidian-suggestion-library", text: libraryName });
   }
 
   onChooseSuggestion({ item }: Result): void {

@@ -1,12 +1,12 @@
-# Obstero
+# Zotsidian
 
 An Obsidian plugin for citing items from Zotero. It talks to Zotero's local API, so it needs Zotero 7 or later running on the same computer. It does not need Better BibTeX.
 
 ## Setup
 
 1. In Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**.
-2. Build the plugin (`npm install && npm run build`) and copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/obstero/`.
-3. Enable Obstero under Settings → Community plugins.
+2. Build the plugin (`npm install && npm run build`) and copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/zotsidian/`.
+3. Enable Zotsidian under Settings → Community plugins.
 
 ## How citations are stored
 

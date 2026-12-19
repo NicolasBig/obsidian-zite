@@ -38,7 +38,7 @@ export class ZoteroClient {
       );
     }
     if (res.status === 501) {
-      throw new ZoteroError("This version of Zotero does not support the local API Obstero needs. Update to Zotero 7 or later.");
+      throw new ZoteroError("This version of Zotero does not support the local API Zotsidian needs. Update to Zotero 7 or later.");
     }
     if (res.status !== 200) throw new ZoteroError(`Zotero returned ${res.status}: ${res.text.slice(0, 200)}`);
     this.zoteroVersion = res.headers["x-zotero-version"] ?? res.headers["X-Zotero-Version"] ?? this.zoteroVersion;

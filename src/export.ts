@@ -3,8 +3,8 @@ import { indexCitations } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import { replaceTokens, stripFrontmatter, tokenizeCitations, transferDocument } from "./transfer.ts";
 
-/** Class on the export render container; Obstero's reading-view post-processor leaves it alone. */
-export const EXPORT_CLASS = "obstero-export";
+/** Class on the export render container; Zotsidian's reading-view post-processor leaves it alone. */
+export const EXPORT_CLASS = "zotsidian-export";
 
 /** Leaves plain HTML that Google Docs imports cleanly. */
 function simplify(root: HTMLElement): void {

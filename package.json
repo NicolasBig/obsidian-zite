@@ -1,5 +1,5 @@
 {
-  "name": "obstero",
+  "name": "zotsidian",
   "version": "0.1.0",
   "description": "Insert Zotero citations in Obsidian, render them as numbers with a bibliography, and export to Google Docs.",
   "type": "module",

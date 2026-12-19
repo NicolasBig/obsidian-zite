@@ -46,7 +46,7 @@ export interface Tokenized {
   missing: string[];
 }
 
-const TOKEN_RE = /OBSTEROCITE(\d+)X/g;
+const TOKEN_RE = /ZOTSIDIANCITE(\d+)X/g;
 
 /** Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped. */
 export function tokenizeCitations(
@@ -66,7 +66,7 @@ export function tokenizeCitations(
       else missing.unshift(link.text);
     }
     fields[i] = items.length ? citationField(items) : "";
-    const token = items.length ? `OBSTEROCITE${i}X` : "";
+    const token = items.length ? `ZOTSIDIANCITE${i}X` : "";
     // A citation with nothing left to cite also drops the space before it.
     const from = items.length ? group.from : group.from - /[ \t]*$/.exec(md.slice(0, group.from))![0].length;
     md = md.slice(0, from) + token + md.slice(group.to);
@@ -98,7 +98,7 @@ export function transferDocument(o: DocumentOptions): string {
   return (
     `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(o.title)}</title></head><body>` +
     `<p>ZOTERO_TRANSFER_DOCUMENT</p><p> </p>` +
-    `<p>Exported from Obsidian by Obstero. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
+    `<p>Exported from Obsidian by Zotsidian. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
     o.bodyHtml +
     (o.hasCitations
       ? (o.bibliographyHeading ? `<h2>${escapeHtml(o.bibliographyHeading)}</h2>` : "") +
