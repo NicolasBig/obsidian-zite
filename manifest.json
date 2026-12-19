@@ -2,7 +2,7 @@
   "id": "simple-zotero",
   "name": "Simple Zotero",
   "version": "0.1.0",
-  "minAppVersion": "1.5.0",
+  "minAppVersion": "1.15.0",
   "description": "Zotero citations you can copy into Google Docs or Word.",
   "author": "Jonathan Chen",
   "isDesktopOnly": true

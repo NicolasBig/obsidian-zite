@@ -358,8 +358,9 @@ export function renderBibliography(
 // ---------- Reading view ----------
 
 function citationAnchor(node: Node | null): node is HTMLAnchorElement {
-  // instanceOf, not instanceof: before Obsidian 1.16 (minAppVersion is 1.5), instanceof fails on a
-  // node from a pop-out window. The typings mark instanceOf deprecated since 1.16; that warning stays.
+  // instanceOf, not instanceof: before Obsidian 1.16 (minAppVersion is 1.15), instanceof fails on a
+  // node from a pop-out window. The typings mark instanceOf deprecated since 1.16; that warning stays
+  // until minAppVersion reaches 1.16.
   return !!node?.instanceOf(HTMLAnchorElement) && parseItemUri(node.getAttr("href") ?? "") !== null;
 }
 

@@ -1,6 +1,6 @@
 # Simple Zotero
 
-Zotero citations you can copy into Google Docs or Word. Cite items and highlights from Zotero in your notes, see them as numbered references with a bibliography, and copy the note into a Google Doc or Word document with its Zotero citations intact. It talks to Zotero's local API, so it needs Zotero 7 or later running on the same computer. It does not need Better BibTeX. Desktop only.
+Zotero citations you can copy into Google Docs or Word. Cite items and highlights from Zotero in your notes, see them as numbered references with a bibliography, and copy the note into a Google Doc or Word document with its Zotero citations intact. It talks to Zotero's local API, so it needs Zotero 7 or later running on the same computer. It does not need Better BibTeX. Desktop only, and it needs Obsidian 1.15 or later.
 
 ## Network use and files outside your vault
 

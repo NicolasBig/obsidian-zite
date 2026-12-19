@@ -7,7 +7,9 @@ import {
   Plugin,
   PluginSettingTab,
   Setting,
+  type SettingDefinitionItem,
   TFile,
+  type TextComponent,
   setTooltip,
 } from "obsidian";
 import type { EditorView } from "@codemirror/view";
@@ -464,8 +466,10 @@ const CUSTOM_STYLE = "custom";
 class SimpleZoteroSettingTab extends PluginSettingTab {
   private styleTimer: number | null = null;
   private commitStyle: (() => void) | null = null;
-  /** Show the style ID field: the user picked "Custom…", or the saved style is not in the list */
+  /** The user picked "Custom…" in the style dropdown */
   private customStyle = false;
+  /** The custom style ID field, while it is rendered */
+  private styleText: TextComponent | null = null;
 
   constructor(
     app: App,
@@ -474,108 +478,142 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    const style = this.plugin.settings.style;
-    if (!Object.prototype.hasOwnProperty.call(COMMON_STYLES, style)) this.customStyle = true;
+  /** Show the style ID field: the user picked "Custom…", or the saved style is not in the list */
+  private showCustomStyle(): boolean {
+    return this.customStyle || !Object.prototype.hasOwnProperty.call(COMMON_STYLES, this.plugin.settings.style);
+  }
 
-    new Setting(containerEl)
-      .setName("Citation display")
-      .setDesc("How citations appear in reading view and live preview. Export to Google Docs uses the citation style.")
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOptions(CITATION_FORMATS)
-          .setValue(this.plugin.settings.citationFormat)
-          .onChange((value) => {
-            if (isCitationFormat(value)) void this.plugin.setCitationFormat(value);
-          }),
-      );
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        type: "group",
+        items: [
+          {
+            name: "Citation display",
+            desc: "How citations appear in reading view and live preview. Export to Google Docs uses the citation style.",
+            control: { type: "dropdown", key: "citationFormat", options: CITATION_FORMATS },
+          },
+          {
+            name: "Citation style",
+            desc: "Used for the bibliography, the citation-style display and Google Docs export.",
+            aliases: ["CSL"],
+            control: { type: "dropdown", key: "style", options: { ...COMMON_STYLES, [CUSTOM_STYLE]: "Custom…" } },
+          },
+          {
+            name: "Custom style ID",
+            desc: "A Zotero style ID, such as cell-reports. Find IDs at zotero.org/styles; Zotero downloads the style on first use.",
+            visible: () => this.showCustomStyle(),
+            // Rendered by hand so the style is applied only once typing pauses or the field loses focus.
+            render: (setting) => this.renderCustomStyle(setting),
+          },
+          {
+            name: "Bibliography heading",
+            control: { type: "text", key: "bibliographyHeading" },
+          },
+          {
+            name: "Include bibliography in export",
+            desc: "When off, Export to Google Docs leaves out the bibliography and its heading, so Zotero → Refresh adds none.",
+            control: { type: "toggle", key: "exportBibliography" },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "Zotero highlights",
+        items: [
+          {
+            name: "Page numbers from highlights",
+            desc: "Citations of a highlight show its page, such as [1, p. 12], and Copy with citations and the export pass the page to Zotero, which formats it in your citation style.",
+            aliases: ["annotations", "page"],
+            control: { type: "toggle", key: "annotationPages" },
+          },
+          {
+            name: "Zotero data directory",
+            desc: "Where Zotero keeps its data (Zotero → Settings → Advanced → Files and Folders). Image highlights are read from its cache folder. Leave empty for ~/Zotero.",
+            control: { type: "text", key: "zoteroDataDir", placeholder: "~/Zotero" },
+          },
+        ],
+      },
+    ];
+  }
 
-    new Setting(containerEl)
-      .setName("Citation style")
-      .setDesc("Used for the bibliography, the citation-style display and Google Docs export.")
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOptions(COMMON_STYLES)
-          .addOption(CUSTOM_STYLE, "Custom…")
-          .setValue(this.customStyle ? CUSTOM_STYLE : style)
-          .onChange((value) => {
-            this.flushStyle();
-            this.customStyle = value === CUSTOM_STYLE;
-            if (!this.customStyle) void this.plugin.setStyle(value);
-            this.display();
-          }),
-      );
+  getControlValue(key: string): unknown {
+    if (key === "style") return this.showCustomStyle() ? CUSTOM_STYLE : this.plugin.settings.style;
+    return this.plugin.settings[key as keyof SimpleZoteroSettings];
+  }
 
-    if (this.customStyle) {
-      new Setting(containerEl)
-        .setName("Custom style ID")
-        .setDesc("A Zotero style ID, such as cell-reports. Find IDs at zotero.org/styles; Zotero downloads the style on first use.")
-        .addText((text) => {
-          text.setValue(style);
-          // Apply once typing pauses or the field loses focus, so partial IDs are never fetched.
-          const commit = () => {
-            if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
-            this.styleTimer = null;
-            // The field can lose focus as it is removed, after a list style was picked instead.
-            if (!this.customStyle) return;
-            void this.plugin.setStyle(text.getValue().trim() || DEFAULT_SETTINGS.style);
-          };
-          text.onChange(() => {
-            if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
-            this.styleTimer = window.setTimeout(commit, 1000);
-          });
-          text.inputEl.addEventListener("blur", commit);
-          this.commitStyle = commit;
-        });
-    } else {
-      this.commitStyle = null;
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const settings = this.plugin.settings;
+    switch (key) {
+      case "citationFormat":
+        if (typeof value === "string" && isCitationFormat(value)) await this.plugin.setCitationFormat(value);
+        return;
+      case "style":
+        if (typeof value === "string") await this.pickStyle(value);
+        return;
+      case "bibliographyHeading":
+        if (typeof value === "string") await this.plugin.setBibliographyHeading(value);
+        return;
+      case "exportBibliography":
+        if (typeof value !== "boolean") return;
+        settings.exportBibliography = value;
+        await this.plugin.saveData(settings);
+        return;
+      case "annotationPages":
+        if (typeof value !== "boolean") return;
+        settings.annotationPages = value;
+        await this.plugin.saveData(settings);
+        this.plugin.cache.refresh();
+        return;
+      case "zoteroDataDir":
+        if (typeof value !== "string") return;
+        // Saved as typed, so the field never loses a space mid-path; zoteroDataDir() trims on read.
+        settings.zoteroDataDir = value;
+        await this.plugin.saveData(settings);
+        return;
     }
+  }
 
-    new Setting(containerEl).setName("Bibliography heading").addText((text) =>
-      text
-        .setValue(this.plugin.settings.bibliographyHeading)
-        .onChange((value) => void this.plugin.setBibliographyHeading(value)),
-    );
+  /** Handles a pick in the style dropdown: a listed style, or "Custom…", which shows the ID field. */
+  private async pickStyle(value: string): Promise<void> {
+    this.flushStyle();
+    this.customStyle = value === CUSTOM_STYLE;
+    // The field keeps its text while hidden; show the saved style when it comes back.
+    if (this.customStyle) this.styleText?.setValue(this.plugin.settings.style);
+    // setStyle saves the new style before it awaits, so hiding the field sees it and a blur
+    // from the hidden field doesn't apply its stale ID.
+    const saving = this.customStyle ? null : this.plugin.setStyle(value);
+    this.refreshDomState();
+    // If the hidden row was never built, rebuild the tab so the field appears.
+    if (this.customStyle && !this.styleText) this.update();
+    await saving;
+  }
 
-    new Setting(containerEl)
-      .setName("Include bibliography in export")
-      .setDesc("When off, Export to Google Docs leaves out the bibliography and its heading, so Zotero → Refresh adds none.")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.exportBibliography).onChange(async (value) => {
-          this.plugin.settings.exportBibliography = value;
-          await this.plugin.saveData(this.plugin.settings);
-        }),
-      );
-
-    new Setting(containerEl).setName("Zotero highlights").setHeading();
-
-    new Setting(containerEl)
-      .setName("Page numbers from highlights")
-      .setDesc(
-        "Citations of a highlight show its page, such as [1, p. 12], and Copy with citations and the export pass the page to Zotero, which formats it in your citation style.",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.annotationPages).onChange(async (value) => {
-          this.plugin.settings.annotationPages = value;
-          await this.plugin.saveData(this.plugin.settings);
-          this.plugin.cache.refresh();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Zotero data directory")
-      .setDesc("Where Zotero keeps its data (Zotero → Settings → Advanced → Files and Folders). Image highlights are read from its cache folder. Leave empty for ~/Zotero.")
-      .addText((text) =>
-        text
-          .setPlaceholder("~/Zotero")
-          .setValue(this.plugin.settings.zoteroDataDir)
-          .onChange(async (value) => {
-            this.plugin.settings.zoteroDataDir = value.trim();
-            await this.plugin.saveData(this.plugin.settings);
-          }),
-      );
+  private renderCustomStyle(setting: Setting): () => void {
+    setting.addText((text) => {
+      this.styleText = text;
+      text.setValue(this.plugin.settings.style);
+      const commit = () => {
+        if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
+        this.styleTimer = null;
+        // The field can lose focus as it is hidden, after a list style was picked instead.
+        if (!this.showCustomStyle()) return;
+        // The field is in use, so keep it on screen even once the ID matches a listed style.
+        this.customStyle = true;
+        void this.plugin.setStyle(text.getValue().trim() || DEFAULT_SETTINGS.style);
+      };
+      text.onChange(() => {
+        if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
+        this.styleTimer = window.setTimeout(commit, 1000);
+      });
+      text.inputEl.addEventListener("blur", commit);
+      this.commitStyle = commit;
+    });
+    return () => {
+      this.flushStyle();
+      this.commitStyle = null;
+      this.styleText = null;
+    };
   }
 
   /** Applies a custom style ID still waiting on its typing pause. */
@@ -587,5 +625,6 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
     this.flushStyle();
     // Next time, show the field only if the saved style needs it.
     this.customStyle = false;
+    super.hide();
   }
 }
