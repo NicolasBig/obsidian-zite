@@ -44,6 +44,8 @@ interface SimpleZoteroSettings {
   exportBibliography: boolean;
   /** Whether citations of annotations show and export the annotation's page */
   annotationPages: boolean;
+  /** Whether hover cards of image annotations show the picture, read from Zotero's cache folder */
+  imagePreviews: boolean;
   /** Zotero's data directory, where it keeps image-annotation crops; empty for ~/Zotero */
   zoteroDataDir: string;
 }
@@ -54,6 +56,7 @@ const DEFAULT_SETTINGS: SimpleZoteroSettings = {
   citationFormat: "brackets",
   exportBibliography: true,
   annotationPages: false,
+  imagePreviews: true,
   zoteroDataDir: "",
 };
 
@@ -82,6 +85,7 @@ export default class SimpleZoteroPlugin extends Plugin {
     this.annotationView = {
       cache: this.annotations,
       showPages: () => this.settings.annotationPages,
+      showImages: () => this.settings.imagePreviews,
       readCrop: (a) => readCrop(zoteroDataDir(this.settings.zoteroDataDir), a),
     };
     this.library = new LibraryIndex(this.client);
@@ -401,6 +405,7 @@ export default class SimpleZoteroPlugin extends Plugin {
     if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
     if (typeof this.settings.exportBibliography !== "boolean") this.settings.exportBibliography = DEFAULT_SETTINGS.exportBibliography;
     if (typeof this.settings.annotationPages !== "boolean") this.settings.annotationPages = DEFAULT_SETTINGS.annotationPages;
+    if (typeof this.settings.imagePreviews !== "boolean") this.settings.imagePreviews = DEFAULT_SETTINGS.imagePreviews;
     if (typeof this.settings.zoteroDataDir !== "string") this.settings.zoteroDataDir = DEFAULT_SETTINGS.zoteroDataDir;
   }
 
@@ -528,8 +533,15 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "annotationPages" },
           },
           {
+            name: "Show image highlights",
+            desc: "Hovering a citation of an image highlight shows the picture, read from Zotero's cache folder, the one place outside your vault the plugin reads. Turn off to read nothing there.",
+            aliases: ["images", "annotations", "cache"],
+            control: { type: "toggle", key: "imagePreviews" },
+          },
+          {
             name: "Zotero data directory",
             desc: "Where Zotero keeps its data (Zotero → Settings → Advanced → Files and Folders). Image highlights are read from its cache folder. Leave empty for ~/Zotero.",
+            visible: () => this.plugin.settings.imagePreviews,
             control: { type: "text", key: "zoteroDataDir", placeholder: "~/Zotero" },
           },
         ],
@@ -564,6 +576,12 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
         settings.annotationPages = value;
         await this.plugin.saveData(settings);
         this.plugin.cache.refresh();
+        return;
+      case "imagePreviews":
+        if (typeof value !== "boolean") return;
+        settings.imagePreviews = value;
+        this.refreshDomState();
+        await this.plugin.saveData(settings);
         return;
       case "zoteroDataDir":
         if (typeof value !== "string") return;

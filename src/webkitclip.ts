@@ -14,9 +14,6 @@
  */
 
 import { execFile } from "child_process";
-import { mkdtemp, rm, writeFile } from "fs/promises";
-import { tmpdir } from "os";
-import { join } from "path";
 
 export const WEBKIT_CUSTOM_TYPE = "com.apple.WebKit.custom-pasteboard-data";
 export const DOCS_ORIGIN = "https://docs.google.com";
@@ -59,22 +56,23 @@ export function encodeWebKitCustomData(origin: string, data: [string, string | n
 
 // A process can only add to a pasteboard it owns, and Chromium (Obsidian) wrote this one. So
 // take ownership: save every type's data, clear, declare them plus the new type, and set them
-// all again, byte for byte.
+// all again, byte for byte. The input comes on stdin as JSON: {type, data (base64), text}.
 const ADD_TYPE_SCRIPT = `
 ObjC.import("AppKit");
-function run(argv) {
-  const data = $.NSData.dataWithContentsOfFile(argv[0]);
+function run() {
+  const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  const { type, data, text } = JSON.parse($.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding).js);
+  const bytes = $.NSData.alloc.initWithBase64EncodedStringOptions(data, 0);
   const board = $.NSPasteboard.generalPasteboard;
-  const types = ObjC.deepUnwrap(board.types).filter((t) => t !== argv[1]);
+  const types = ObjC.deepUnwrap(board.types).filter((t) => t !== type);
   // Something else was copied since our copy: leave it alone.
-  const expected = $.NSString.stringWithContentsOfFileEncodingError(argv[2], $.NSUTF8StringEncoding, $());
-  const text = board.stringForType("public.utf8-plain-text");
-  if (!types.includes("org.chromium.web-custom-data") || text.isNil() || !text.isEqualToString(expected)) return "changed";
+  const current = board.stringForType("public.utf8-plain-text");
+  if (!types.includes("org.chromium.web-custom-data") || current.isNil() || current.js !== text) return "changed";
   const saved = types.map((t) => [t, board.dataForType(t)]);
   board.clearContents;
-  board.declareTypesOwner(types.concat([argv[1]]), $());
+  board.declareTypesOwner(types.concat([type]), $());
   for (const [t, d] of saved) if (!d.isNil()) board.setDataForType(d, t);
-  return board.setDataForType(data, argv[1]) ? "ok" : "failed";
+  return board.setDataForType(bytes, type) ? "ok" : "failed";
 }`;
 
 /**
@@ -82,20 +80,12 @@ function run(argv) {
  * for Automation, if the clipboard still holds our copy (its plain text is `text`). Resolves
  * false if it couldn't.
  */
-export async function addMacPasteboardType(type: string, bytes: Uint8Array, text: string): Promise<boolean> {
-  const dir = await mkdtemp(join(tmpdir(), "simple-zotero-"));
-  const file = join(dir, "clip.bin");
-  const textFile = join(dir, "text.txt");
-  try {
-    await writeFile(file, bytes);
-    await writeFile(textFile, text, "utf8");
-    const out = await new Promise<string>((resolve) =>
-      execFile("osascript", ["-l", "JavaScript", "-e", ADD_TYPE_SCRIPT, file, type, textFile], { timeout: 20000 }, (err, stdout) =>
-        resolve(err ? "" : String(stdout).trim()),
-      ),
+export function addMacPasteboardType(type: string, bytes: Uint8Array, text: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = execFile("osascript", ["-l", "JavaScript", "-e", ADD_TYPE_SCRIPT], { timeout: 20000 }, (err, stdout) =>
+      resolve(!err && String(stdout).trim() === "ok"),
     );
-    return out === "ok";
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(JSON.stringify({ type, data: Buffer.from(bytes).toString("base64"), text }));
+  });
 }

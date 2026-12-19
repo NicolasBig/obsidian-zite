@@ -29,6 +29,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - Citations of Zotero highlights and other annotations. **Cite highlight**, or Tab in the Cite picker, searches the text and comments of your annotations. The citation cites the annotation's item, so numbering, the bibliography and exports treat it like any other citation of that item. Hovering shows the highlighted text, its comment and page, or the image for an image annotation; clicking opens the PDF in Zotero at the highlight. ([#20])
 - **Page numbers from highlights** setting (off by default): citations of highlights show the page in the note and pass it to Zotero in Copy with citations and the Google Docs export. ([#20])
 - Simple Zotero's settings now appear in the search box of Obsidian's Settings window. ([#22])
+- **Show image highlights** setting (on by default): turn it off and the plugin reads no files outside your vault. ([#23])
 
 ### Changed
 
@@ -69,3 +70,4 @@ These matter only if you installed a development build.
 [#20]: https://github.com/jowch/zotsidian/pull/20
 [#21]: https://github.com/jowch/zotsidian/pull/21
 [#22]: https://github.com/jowch/zotsidian/pull/22
+[#23]: https://github.com/jowch/zotsidian/pull/23

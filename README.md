@@ -5,8 +5,8 @@ Zotero citations you can copy into Google Docs or Word. Cite items and highlight
 ## Network use and files outside your vault
 
 - **Network:** the plugin talks only to Zotero's local API at `http://localhost:23119`, on your own computer, to search your libraries and format citations. It sends nothing over the internet and has no telemetry. A bibliography entry's Article link (its DOI or URL) opens in your browser only when you click it. Zotero itself may download a citation style from zotero.org the first time you use it.
-- **Files outside your vault:** to show image annotations, the plugin reads the pictures Zotero saves in its data directory (`~/Zotero/cache/` by default; see the **Zotero data directory** setting). It reads nothing else there and writes nothing.
-- **macOS clipboard:** on macOS, **Copy with citations** also adds a copy of the note in the form Safari reads. To do that it writes two temporary files to the system's temporary folder, runs the system's `osascript` to add them to the clipboard, and deletes the files. It doesn't touch the clipboard if you've copied something else in the meantime.
+- **Files outside your vault:** to show image annotations, the plugin reads the picture Zotero saved for that annotation in its data directory (`~/Zotero/cache/` by default; see the **Zotero data directory** setting). Zotero's local API doesn't serve these pictures, so the plugin reads Zotero's copy. It reads nothing else there and writes nothing. Turn off **Show image highlights** and it reads no files outside your vault.
+- **macOS clipboard:** on macOS, **Copy with citations** also adds a copy of the note in the form Safari reads. Obsidian can't add that form to the clipboard itself, so the plugin runs the system's `osascript` and hands it the data directly; it writes no files. It doesn't touch the clipboard if you've copied something else in the meantime.
 
 ## Setup
 
@@ -60,9 +60,10 @@ Changing the display needs no new requests to Zotero. Copying and exporting to G
 
 Citations of highlights look like any other citation. Hovering shows the reference and, under it, the highlighted text, its comment and page, or for an image annotation the image itself. Clicking opens the PDF in Zotero at the highlight, and right-clicking lists each highlight in the citation, plus **Show item in Zotero**. Zotero can only open a PDF that is on this computer, so for a file that isn't downloaded the click does nothing; use Show item in Zotero instead. If the highlight is deleted, the citation still cites its item. Zotero saves an image annotation's picture in its cache folder once it has shown it on this computer; until then the hover says "Image will load after opening the PDF in Zotero."
 
-Two more settings, under **Zotero highlights**:
+Three more settings, under **Zotero highlights**:
 
 - **Page numbers from highlights** (off by default): citations of a highlight show its page, such as `[1, p. 12]` or `(Lee et al., 2019, p. 12)`, and Copy with citations and the Google Docs export pass the page to Zotero, which formats it in the document's citation style. The page is the one printed on the PDF page, so it can read `xii` or `e1234`. In the note, Simple Zotero adds the page to Zotero's citation itself, always as `p.` or `pp.`, so a style such as Chicago author-date, which writes `(Lee 2019, 12)`, reads differently in the note than in the document; in Docs and Word, Zotero formats it in the style. If a highlight's page can't be found when you copy or export (the highlight was deleted, or Zotero couldn't be reached), the notice says how many citations went out without their page.
+- **Show image highlights** (on by default): hovering a citation of an image annotation shows its picture, read from Zotero's cache folder. Turn it off and the plugin reads no files outside your vault; the hover then shows the highlight's comment and page only.
 - **Zotero data directory** (default `~/Zotero`): where image annotations are read from. Change it if Zotero's Settings → Advanced → Files and Folders shows another folder.
 
 The first time you click a citation, Obsidian asks whether to open `zotero://` links. Tick "Always open zotero:// links" to stop the question.

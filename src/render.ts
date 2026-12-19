@@ -57,6 +57,8 @@ export interface AnnotationView {
   cache: ItemCache<AnnotationInfo>;
   /** Whether citations show the annotation's page */
   showPages: () => boolean;
+  /** Whether image annotations show their crop */
+  showImages: () => boolean;
   /** The image annotation's crop as a data URL, or null if Zotero has not rendered it here */
   readCrop: (a: AnnotationInfo) => Promise<string | null>;
 }
@@ -201,7 +203,7 @@ function renderAnnotation(parent: HTMLElement, ref: ItemRef, item: ItemRef, view
       text: "This highlight's file now belongs to a different Zotero item.",
     });
   }
-  if (hasImage(a)) {
+  if (hasImage(a) && view.showImages()) {
     const holder = box.createDiv({ cls: "simple-zotero-hover-image" });
     void view.readCrop(a).then((url) => {
       if (url) holder.createEl("img", { attr: { src: url, alt: a.comment || "Image annotation" } });
