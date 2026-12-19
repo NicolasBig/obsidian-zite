@@ -3,6 +3,7 @@ import {
   type MarkdownPostProcessorContext,
   MarkdownView,
   Notice,
+  Platform,
   Plugin,
   PluginSettingTab,
   Setting,
@@ -14,8 +15,10 @@ import { type CitationIndex, citationLinkAt, indexCitations, itemId } from "./ci
 import { ItemCache } from "./cache.ts";
 import { copyItemKey } from "./copy.ts";
 import { CITATION_FORMATS, type CitationFormat, isCitationFormat } from "./display.ts";
-import { writeHtml } from "./clipboard.ts";
-import { EXPORT_CLASS, type ExportOptions, buildTransferDocument, exportToGoogleDocs } from "./export.ts";
+import { DOCS_ORIGIN, WEBKIT_CUSTOM_TYPE, addMacPasteboardType, encodeWebKitCustomData } from "./webkitclip.ts";
+import { CopyRefusedError, copyTypes, writeHtml } from "./clipboard.ts";
+import { SLICE_MIME } from "./docsclip.ts";
+import { type DocsClipResult, EXPORT_CLASS, type ExportOptions, buildDocsClip, buildTransferDocument, exportToGoogleDocs } from "./export.ts";
 import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
 import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
@@ -76,8 +79,18 @@ export default class ZotsidianPlugin extends Plugin {
       editorCallback: (editor) => new CitationModal(this.app, this.library, editor).open(),
     });
     this.addCommand({
+      id: "copy-google-docs",
+      name: "Copy for Google Docs",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) void this.copyDocsClip(file);
+        return true;
+      },
+    });
+    this.addCommand({
       id: "export-google-docs",
-      name: "Export to Google Docs",
+      name: "Export to Google Docs (file for a new Doc)",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -86,8 +99,8 @@ export default class ZotsidianPlugin extends Plugin {
       },
     });
     this.addCommand({
-      id: "copy-google-docs",
-      name: "Copy for Google Docs (Zotero transfer)",
+      id: "copy-google-docs-new-doc",
+      name: "Copy for a new Google Doc (Zotero transfer format)",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -258,6 +271,80 @@ export default class ZotsidianPlugin extends Plugin {
     } catch (e) {
       notice.hide();
       new Notice(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
+    }
+  }
+
+  private async copyDocsClip(file: TFile): Promise<void> {
+    let result: DocsClipResult;
+    try {
+      result = await buildDocsClip(this.app, file, this.cache);
+    } catch (e) {
+      new Notice(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
+      return;
+    }
+    if (!result.text.trim()) {
+      new Notice("Nothing to copy: the note has no text.");
+      return;
+    }
+    // Docs' soft line break is a vertical tab; other apps get a plain newline.
+    const plain = result.text.replace(/\u000b/g, "\n");
+    const data = { "text/plain": plain, "text/html": result.html, [SLICE_MIME]: result.slice };
+    let msg =
+      `Copied. Paste it anywhere in a Google Doc. The Zotero Connector links the citations; ` +
+      `then choose Zotero → Refresh to format and number them.`;
+    if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
+    // Chromium's copy is invisible to Safari, so on macOS add the entry Safari reads. The
+    // clipboard is rewritten while that runs, so say "Copied" only once it's done.
+    const addForSafari = async (): Promise<boolean> => {
+      if (!Platform.isMacOS) return true;
+      const bytes = encodeWebKitCustomData(DOCS_ORIGIN, [
+        ["text/plain", null],
+        [SLICE_MIME, result.slice],
+        ["text/html", result.html],
+      ]);
+      try {
+        return await addMacPasteboardType(WEBKIT_CUSTOM_TYPE, bytes, plain);
+      } catch (err) {
+        console.warn("Zotsidian: couldn't add Safari's clipboard data", err);
+        return false;
+      }
+    };
+    const finish = async () => {
+      // The Safari step usually takes well under a second, but can take longer on a busy Mac.
+      const working = Platform.isMacOS ? new Notice("Copying…", 0) : null;
+      const safari = await addForSafari();
+      working?.hide();
+      new Notice(
+        safari ? msg : `${msg}\n\nIn Safari the citations won't link: the copy for Safari couldn't be added.`,
+        15000,
+      );
+    };
+    try {
+      copyTypes(data);
+      await finish();
+    } catch (e) {
+      if (!(e instanceof CopyRefusedError)) {
+        new Notice(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
+        return;
+      }
+      // The browser only lets a page write the clipboard right after a keypress or click, and
+      // waiting on Zotero can outlast that. A click on this button is a fresh one.
+      const fragment = createFragment((f) => {
+        f.createDiv({ text: "Your note is ready for Google Docs." });
+        const button = f.createEl("button", { text: "Copy", cls: "mod-cta" });
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          try {
+            copyTypes(data);
+          } catch (err) {
+            new Notice(`Copy failed: ${err instanceof Error ? err.message : String(err)}`, 10000);
+            return;
+          }
+          notice.hide();
+          void finish();
+        });
+      });
+      const notice = new Notice(fragment, 0);
     }
   }
 

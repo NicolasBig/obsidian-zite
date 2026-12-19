@@ -17,6 +17,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - Bibliography entries link to the **Article** (its DOI, or its web URL when it has no DOI) and to the item in **Zotero**. Hovering the Article link shows the full DOI or URL. ([#8])
 - **Citation display** setting: brackets `[1]`, parentheses `(1)`, superscript ¹, or the citation style's own in-text form, including author-date styles such as `(Lee et al., 2019)`. Author-date styles get an unnumbered bibliography, sorted alphabetically. ([#10])
 - **Citation style** setting: a list of common styles, or **Custom…** for any style ID from zotero.org/styles. The default is Nature. ([#1], [#10])
+- **Copy for Google Docs** command: copies the note so it pastes anywhere in a Google Doc, new or existing, in Chrome or Safari, with live Zotero citations. Headings, bold, italics, code, links, lists and quotes come through as Docs formatting. Choose Zotero → Refresh afterwards to format and number the citations. It relies on Google Docs' undocumented clipboard format; the two transfer-format commands remain as fallbacks. ([#14])
 - **Export to Google Docs** command: writes `<note> (Google Docs).html`, in Zotero's transfer format, next to the note. Upload it to Google Drive, open it in Google Docs and choose Zotero → Refresh to get live Zotero citations and a bibliography. ([#1])
 - **Copy for Google Docs (Zotero transfer)** command: puts the same transfer document on the clipboard, to paste into a new, empty Google Doc. ([#13])
 - **Include bibliography in export** setting (on by default), to export only the citations. ([#12])
@@ -31,6 +32,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 These matter only if you installed a development build.
 
 - The plugin is now called Zotsidian (formerly Obstero), with plugin ID `zotsidian`. Move it to `.obsidian/plugins/zotsidian/`. Settings from the old folder don't carry over unless you copy `data.json` across. ([#2])
+- The transfer-format commands are renamed **Copy for a new Google Doc (Zotero transfer format)** and **Export to Google Docs (file for a new Doc)**, and the copy's command ID changed, so re-assign any hotkey you gave it. ([#14])
 - The build writes a complete plugin folder to `dist/`. Copy or link that folder, not the repository root. ([#5])
 
 [Unreleased]: https://github.com/jowch/zotsidian/commits/main
@@ -46,3 +48,4 @@ These matter only if you installed a development build.
 [#11]: https://github.com/jowch/zotsidian/pull/11
 [#12]: https://github.com/jowch/zotsidian/pull/12
 [#13]: https://github.com/jowch/zotsidian/pull/13
+[#14]: https://github.com/jowch/zotsidian/pull/14

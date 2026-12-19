@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeHtml } from "../src/clipboard.ts";
+import { CopyRefusedError, copyTypes, writeHtml } from "../src/clipboard.ts";
 
 class FakeItem {
   items: Record<string, Blob>;
@@ -31,4 +31,25 @@ test("refuses rather than copying text alone when HTML can't be written", async 
 test("passes clipboard errors through", async () => {
   const clipboard = { write: async () => { throw new Error("Document is not focused."); } };
   await assert.rejects(writeHtml("<p>x</p>", "x", clipboard as never, FakeItem as never), /not focused/);
+});
+
+test("copyTypes sets every type in the copy event", () => {
+  const set: Record<string, string> = {};
+  let listener: ((e: unknown) => void) | undefined;
+  const doc = {
+    addEventListener: (_: string, l: (e: unknown) => void) => (listener = l),
+    removeEventListener: () => (listener = undefined),
+    execCommand: () => {
+      listener?.({ clipboardData: { setData: (t: string, v: string) => (set[t] = v) }, preventDefault() {} });
+      return true;
+    },
+  };
+  copyTypes({ "text/plain": "a", "application/x-custom": "b" }, doc as never);
+  assert.deepEqual(set, { "text/plain": "a", "application/x-custom": "b" });
+  assert.equal(listener, undefined, "listener removed");
+});
+
+test("copyTypes throws when no copy event fired", () => {
+  const doc = { addEventListener() {}, removeEventListener() {}, execCommand: () => false };
+  assert.throws(() => copyTypes({ "text/plain": "a" }, doc as never), CopyRefusedError);
 });

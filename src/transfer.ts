@@ -18,7 +18,8 @@ function randomId(): string {
   return s;
 }
 
-export function citationField(items: ZoteroItem[], citationId = randomId()): string {
+/** Zotero's field code for a citation: "ITEM CSL_CITATION " plus CSL citation JSON. */
+export function citationCode(items: ZoteroItem[], citationId = randomId()): string {
   const json = {
     citationID: citationId,
     properties: { formattedCitation: "", plainCitation: "", noteIndex: 0 },
@@ -29,7 +30,11 @@ export function citationField(items: ZoteroItem[], citationId = randomId()): str
     })),
     schema: "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
   };
-  return `<a href="${DOCS_URL}">ITEM CSL_CITATION ${escapeHtml(JSON.stringify(json))}</a>`;
+  return `ITEM CSL_CITATION ${JSON.stringify(json)}`;
+}
+
+export function citationField(items: ZoteroItem[], citationId = randomId()): string {
+  return `<a href="${DOCS_URL}">${escapeHtml(citationCode(items, citationId))}</a>`;
 }
 
 export function stripFrontmatter(text: string): string {
@@ -42,11 +47,15 @@ export interface Tokenized {
   markdown: string;
   /** Citation field HTML for each token */
   fields: string[];
+  /** Zotero field code for each token */
+  codes: string[];
+  /** Display text for each token: the citation's link texts, in parentheses */
+  labels: string[];
   /** Link text of citations Zotero did not return */
   missing: string[];
 }
 
-const TOKEN_RE = /ZOTSIDIANCITE(\d+)X/g;
+export const TOKEN_RE = /ZOTSIDIANCITE(\d+)X/g;
 
 /** Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped. */
 export function tokenizeCitations(
@@ -56,6 +65,8 @@ export function tokenizeCitations(
 ): Tokenized {
   const missing: string[] = [];
   const fields: string[] = [];
+  const codes: string[] = [];
+  const labels: string[] = [];
   let md = text;
   for (let i = index.groups.length - 1; i >= 0; i--) {
     const group = index.groups[i];
@@ -65,13 +76,16 @@ export function tokenizeCitations(
       if (item) items.push(item);
       else missing.unshift(link.text);
     }
-    fields[i] = items.length ? citationField(items) : "";
+    const code = items.length ? citationCode(items) : "";
+    codes[i] = code;
+    fields[i] = code ? `<a href="${DOCS_URL}">${escapeHtml(code)}</a>` : "";
+    labels[i] = `(${group.links.filter((l) => getItem(l.item)).map((l) => l.text).join("; ")})`;
     const token = items.length ? `ZOTSIDIANCITE${i}X` : "";
     // A citation with nothing left to cite also drops the space before it.
     const from = items.length ? group.from : group.from - /[ \t]*$/.exec(md.slice(0, group.from))![0].length;
     md = md.slice(0, from) + token + md.slice(group.to);
   }
-  return { markdown: md, fields, missing: [...new Set(missing)] };
+  return { markdown: md, fields, codes, labels, missing: [...new Set(missing)] };
 }
 
 export function replaceTokens(html: string, fields: string[]): string {
