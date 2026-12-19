@@ -1,14 +1,16 @@
 name: Release
 
-# Pushing a tag such as 0.1.0 builds the plugin and creates a draft GitHub release with the files
-# Obsidian installs. Publish the draft by hand once it looks right.
+# Pushing a tag such as 0.1.0 builds the plugin, attests the build's provenance and creates a draft
+# GitHub release with the files Obsidian installs. Publish the draft by hand once it looks right.
 on:
   push:
     tags:
       - "*.*.*"
 
 permissions:
-  contents: write
+  contents: write # create the release
+  id-token: write # sign the provenance attestation
+  attestations: write # store the attestation
 
 jobs:
   release:
@@ -31,6 +33,15 @@ jobs:
             exit 1
           fi
           node -e 'const v=require("./versions.json"); if (!(process.argv[1] in v)) { console.error("versions.json has no entry for " + process.argv[1]); process.exit(1); }' "$version"
+      # Signed SLSA build provenance for the released files, as in Obsidian's sample plugin.
+      # Check a download with: gh attestation verify main.js --repo jowch/Zite
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/main.js
+            dist/manifest.json
+            dist/styles.css
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}

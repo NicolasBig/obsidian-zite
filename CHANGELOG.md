@@ -30,6 +30,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - **Page numbers from highlights** setting (off by default): citations of highlights show the page in the note and pass it to Zotero in Copy with citations and the Google Docs export. ([#20])
 - Zite's settings now appear in the search box of Obsidian's Settings window. ([#22])
 - **Show image highlights** setting (on by default): turn it off and the plugin reads no files outside your vault. ([#23])
+- Release files carry a signed build provenance attestation, so you can check that a downloaded `main.js`, `manifest.json` or `styles.css` was built by GitHub Actions from this repository: `gh attestation verify main.js --repo jowch/Zite`. ([#26])
 
 ### Changed
 
@@ -72,3 +73,4 @@ These matter only if you installed a development build.
 [#22]: https://github.com/jowch/Zite/pull/22
 [#23]: https://github.com/jowch/Zite/pull/23
 [#24]: https://github.com/jowch/Zite/pull/24
+[#26]: https://github.com/jowch/Zite/pull/26
