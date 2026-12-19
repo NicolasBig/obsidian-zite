@@ -1,22 +1,38 @@
-<img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/logo.svg" width="96" height="96" alt="Zite logo: an orange kite on a string">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/logo.svg" width="96" height="96" alt="Zite logo: an orange kite on a string">
+</p>
 
-# Zite
+<h1 align="center">Zite</h1>
 
-Zotero citations you can copy into Google Docs or Word.
+<p align="center">Zotero citations you can copy into Google Docs or Word.</p>
 
 Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word with live Zotero citations. Zite searches your Zotero libraries from inside a note, shows citations as numbered references with a bibliography, and copies the note so Zotero can format and renumber everything in the document. It talks to Zotero directly, so it needs no Better BibTeX, no `.bib` export and no citekeys.
 
-![Typing "attention" in the Cite picker lists matching Zotero items](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png)
+## See it in action
 
-*Type a few words to find a paper in Zotero, then press Enter to cite it.*
+### Cite as you type
 
-![Hovering a citation shows the formatted reference and the cited highlight](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/hover.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png" alt="Typing &quot;attention&quot; in the Cite picker lists matching Zotero items">
+  <br>
+  <em>Type a few words to find a paper in Zotero, then press Enter to cite it.</em>
+</p>
 
-*Hover a citation to see the full reference and, for a highlight, the passage you cited.*
+### Hover for the reference
 
-![Pasting a note into Google Docs, choosing Zotero → Refresh, then clicking a citation to show Edit with Zotero](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/docs-paste.gif)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/hover.png" alt="Hovering a citation shows the formatted reference and the cited highlight">
+  <br>
+  <em>Hover a citation to see the full reference and, for a highlight, the passage you cited.</em>
+</p>
 
-*Paste into Google Docs and choose Zotero → Refresh: your citations become live Zotero citations in the document's style, which you can click to edit with Zotero.*
+### Paste into Google Docs
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/jowch/Zite/main/docs/images/docs-paste.gif" alt="Pasting a note into Google Docs, choosing Zotero → Refresh, then clicking a citation to show Edit with Zotero">
+  <br>
+  <em>Paste into Google Docs and choose Zotero → Refresh: your citations become live Zotero citations in the document's style, which you can click to edit with Zotero.</em>
+</p>
 
 ## Features
 
