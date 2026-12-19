@@ -75,7 +75,7 @@ export default class ZotsidianPlugin extends Plugin {
 
     this.addCommand({
       id: "insert-citation",
-      name: "Insert citation",
+      name: "Cite (insert citation)",
       editorCallback: (editor) => new CitationModal(this.app, this.library, editor).open(),
     });
     this.addCommand({
