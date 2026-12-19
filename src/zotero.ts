@@ -2,6 +2,7 @@ import { type RequestUrlResponse, requestUrl } from "obsidian";
 import { type ItemRef, itemId } from "./citations.ts";
 import { TimeoutError, withTimeout } from "./timeout.ts";
 import { type CslItem, ZoteroError, type ZoteroItem } from "./csl.ts";
+import type { StyleCitation } from "./display.ts";
 
 interface ApiItem {
   key: string;
@@ -9,6 +10,7 @@ interface ApiItem {
   data: { itemType: string; parentItem?: string; dateModified?: string };
   csljson?: string | CslItem | CslItem[];
   bib?: string;
+  citation?: string;
 }
 
 /** An item from a library listing, with the time Zotero last changed it */
@@ -109,6 +111,7 @@ export class ZoteroClient {
       libraryPath: `${api.library.type === "group" ? "groups" : "users"}/${api.library.id}`,
       csl,
       bibHtml: api.bib ? cleanBib(api.bib) : "",
+      citation: api.citation ? cleanCitation(api.citation) : undefined,
       itemType: api.data.itemType,
     };
   }
@@ -228,7 +231,8 @@ export class ZoteroClient {
         const chunk = keys.slice(i, i + 50);
         const items = await this.get(`${this.libraryPath(groupId)}/items`, {
           itemKey: chunk.join(","),
-          include: "data,csljson,bib",
+          // The in-text citation comes along so switching citation display needs no refetch.
+          include: "data,csljson,bib,citation",
           style: this.getStyle(),
         }, true);
         const wanted = new Set(chunk);
@@ -257,6 +261,15 @@ function cleanBib(html: string): string {
   return (entry?.innerHTML ?? "").trim();
 }
 
+/** A one-item citation as plain text. Note styles wrap it in a list, which textContent drops. */
+function cleanCitation(html: string): StyleCitation | undefined {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const text = (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  // For a note-class style, Zotero.Cite.makeFormattedBibliographyOrCitationList wraps citations
+  // in <ol><li>, even a single one; other styles get the bare citation.
+  return { text, superscript: doc.querySelector("sup") !== null, note: doc.querySelector("ol") !== null };
+}
 
 export function plainText(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");

@@ -13,6 +13,7 @@ import type { EditorView } from "@codemirror/view";
 import { type CitationIndex, citationLinkAt, indexCitations, itemId } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import { copyItemKey } from "./copy.ts";
+import { CITATION_FORMATS, type CitationFormat, isCitationFormat } from "./display.ts";
 import { EXPORT_CLASS, exportToGoogleDocs } from "./export.ts";
 import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
@@ -23,11 +24,13 @@ import { ZoteroClient } from "./zotero.ts";
 interface ZotsidianSettings {
   style: string;
   bibliographyHeading: string;
+  citationFormat: CitationFormat;
 }
 
 const DEFAULT_SETTINGS: ZotsidianSettings = {
   style: "nature",
   bibliographyHeading: "References",
+  citationFormat: "brackets",
 };
 
 export default class ZotsidianPlugin extends Plugin {
@@ -52,7 +55,13 @@ export default class ZotsidianPlugin extends Plugin {
     // Load the picker's index in the background so the first search is instant.
     this.app.workspace.onLayoutReady(() => void this.library.refresh().catch(() => {}));
 
-    this.registerEditorExtension(livePreviewExtension(this.cache, () => this.settings.bibliographyHeading));
+    this.registerEditorExtension(
+      livePreviewExtension(
+        this.cache,
+        () => this.settings.bibliographyHeading,
+        () => this.settings.citationFormat,
+      ),
+    );
     this.registerMarkdownPostProcessor((el, ctx) => this.postProcess(el, ctx));
     this.register(this.cache.onUpdate((ids) => this.refreshViews(ids)));
     this.setUpStatus();
@@ -153,11 +162,13 @@ export default class ZotsidianPlugin extends Plugin {
     const previous = this.readingOrder.get(sourcePath);
     this.readingOrder.set(sourcePath, order);
     if (previous !== undefined && previous !== order) this.scheduleReadingRerender();
-    if (hasCitations) processReadingSection(el, index, this.cache);
+    if (hasCitations) processReadingSection(el, index, this.cache, this.settings.citationFormat);
 
     if (index.items.length && isLastSection(info)) {
       this.cache.request(index.items);
-      el.appendChild(renderBibliography(index, this.cache, this.settings.bibliographyHeading));
+      el.appendChild(
+        renderBibliography(index, this.cache, this.settings.bibliographyHeading, this.settings.citationFormat),
+      );
     }
   }
 
@@ -215,6 +226,15 @@ export default class ZotsidianPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
+  }
+
+  async setCitationFormat(format: CitationFormat): Promise<void> {
+    if (format === this.settings.citationFormat) return;
+    this.settings.citationFormat = format;
+    await this.saveData(this.settings);
+    // Display only: every item already carries its in-text citation, so nothing is refetched.
+    this.cache.refresh();
   }
 
   async setStyle(style: string): Promise<void> {
@@ -236,9 +256,35 @@ function isLastSection(info: { text: string; lineEnd: number }): boolean {
   return lines.slice(info.lineEnd + 1).every((l) => l.trim() === "");
 }
 
+/**
+ * Common styles for the style dropdown. Zotero's local API cannot list the styles installed in
+ * Zotero, so this is a fixed list, with "Custom…" for any other ID from zotero.org/styles.
+ */
+const COMMON_STYLES: Record<string, string> = {
+  nature: "Nature",
+  science: "Science",
+  cell: "Cell",
+  "the-lancet": "The Lancet",
+  pnas: "PNAS",
+  plos: "PLOS",
+  elife: "eLife",
+  "american-chemical-society": "American Chemical Society (ACS)",
+  "american-medical-association": "American Medical Association (AMA)",
+  "nlm-citation-sequence": "Vancouver (NLM)",
+  ieee: "IEEE",
+  apa: "APA 7th edition",
+  "chicago-author-date": "Chicago author-date",
+  "chicago-shortened-notes-bibliography": "Chicago notes",
+  "harvard-cite-them-right": "Harvard (Cite Them Right)",
+  "modern-language-association": "MLA 9th edition",
+};
+const CUSTOM_STYLE = "custom";
+
 class ZotsidianSettingTab extends PluginSettingTab {
   private styleTimer: number | null = null;
   private commitStyle: (() => void) | null = null;
+  /** Show the style ID field: the user picked "Custom…", or the saved style is not in the list */
+  private customStyle = false;
 
   constructor(
     app: App,
@@ -250,26 +296,62 @@ class ZotsidianSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    const style = this.plugin.settings.style;
+    if (!Object.prototype.hasOwnProperty.call(COMMON_STYLES, style)) this.customStyle = true;
+
+    new Setting(containerEl)
+      .setName("Citation display")
+      .setDesc("How citations appear in reading view and live preview. Export to Google Docs uses the citation style.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOptions(CITATION_FORMATS)
+          .setValue(this.plugin.settings.citationFormat)
+          .onChange((value) => {
+            if (isCitationFormat(value)) void this.plugin.setCitationFormat(value);
+          }),
+      );
+
     new Setting(containerEl)
       .setName("Citation style")
-      .setDesc(
-        "Zotero style ID used for the bibliography and for Google Docs export, such as nature, apa or cell. Find IDs at zotero.org/styles.",
-      )
-      .addText((text) => {
-        text.setValue(this.plugin.settings.style);
-        // Apply once typing pauses or the field loses focus, so partial IDs are never fetched.
-        const commit = () => {
-          if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
-          this.styleTimer = null;
-          void this.plugin.setStyle(text.getValue().trim() || DEFAULT_SETTINGS.style);
-        };
-        text.onChange(() => {
-          if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
-          this.styleTimer = window.setTimeout(commit, 1000);
+      .setDesc("Used for the bibliography, the citation-style display and Google Docs export.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOptions(COMMON_STYLES)
+          .addOption(CUSTOM_STYLE, "Custom…")
+          .setValue(this.customStyle ? CUSTOM_STYLE : style)
+          .onChange((value) => {
+            this.flushStyle();
+            this.customStyle = value === CUSTOM_STYLE;
+            if (!this.customStyle) void this.plugin.setStyle(value);
+            this.display();
+          }),
+      );
+
+    if (this.customStyle) {
+      new Setting(containerEl)
+        .setName("Custom style ID")
+        .setDesc("A Zotero style ID, such as cell-reports. Find IDs at zotero.org/styles; Zotero downloads the style on first use.")
+        .addText((text) => {
+          text.setValue(style);
+          // Apply once typing pauses or the field loses focus, so partial IDs are never fetched.
+          const commit = () => {
+            if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
+            this.styleTimer = null;
+            // The field can lose focus as it is removed, after a list style was picked instead.
+            if (!this.customStyle) return;
+            void this.plugin.setStyle(text.getValue().trim() || DEFAULT_SETTINGS.style);
+          };
+          text.onChange(() => {
+            if (this.styleTimer !== null) window.clearTimeout(this.styleTimer);
+            this.styleTimer = window.setTimeout(commit, 1000);
+          });
+          text.inputEl.addEventListener("blur", commit);
+          this.commitStyle = commit;
         });
-        text.inputEl.addEventListener("blur", commit);
-        this.commitStyle = commit;
-      });
+    } else {
+      this.commitStyle = null;
+    }
+
     new Setting(containerEl).setName("Bibliography heading").addText((text) =>
       text
         .setValue(this.plugin.settings.bibliographyHeading)
@@ -277,7 +359,14 @@ class ZotsidianSettingTab extends PluginSettingTab {
     );
   }
 
-  hide(): void {
+  /** Applies a custom style ID still waiting on its typing pause. */
+  private flushStyle(): void {
     if (this.styleTimer !== null) this.commitStyle?.();
+  }
+
+  hide(): void {
+    this.flushStyle();
+    // Next time, show the field only if the saved style needs it.
+    this.customStyle = false;
   }
 }

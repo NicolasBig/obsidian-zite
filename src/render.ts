@@ -5,7 +5,6 @@ import {
   type CitationGroup,
   type CitationIndex,
   type ItemRef,
-  formatNumbers,
   indexCitations,
   itemId,
   itemUri,
@@ -14,6 +13,7 @@ import {
 import { ItemCache, type ItemState } from "./cache.ts";
 import { addCopyKeyItems } from "./copy.ts";
 import { articleLink } from "./csl.ts";
+import { type CitationFormat, type StyleCitation, bibliographyMarker, displayCitation } from "./display.ts";
 import { plainText } from "./zotero.ts";
 
 /** Text of the first link that cites each item, shown when Zotero cannot supply an entry. */
@@ -37,21 +37,43 @@ const STATUS: Record<ItemState, string> = {
   failed: " (could not load from Zotero)",
 };
 
-function tooltipText(ref: ItemRef, n: number, cache: ItemCache, fallback: string): string {
+function tooltipText(ref: ItemRef, marker: string, cache: ItemCache, fallback: string): string {
+  const prefix = marker ? `${marker} ` : "";
   const item = cache.get(ref);
-  if (item?.bibHtml) return `[${n}] ${plainText(item.bibHtml)}`;
-  return `[${n}] ${fallback}${STATUS[cache.state(ref)]}`;
+  if (item?.bibHtml) return prefix + plainText(item.bibHtml);
+  return `${prefix}${fallback}${STATUS[cache.state(ref)]}`;
+}
+
+/** Citations Zotero has returned so far for the note's items. */
+function styleCitations(index: CitationIndex, cache: ItemCache): StyleCitation[] {
+  return index.items.map((r) => cache.get(r)?.citation).filter((c): c is StyleCitation => c !== undefined);
 }
 
 export function renderCitation(
   group: { refs: ItemRef[]; texts: string[] },
   index: CitationIndex,
   cache: ItemCache,
+  format: CitationFormat,
 ): HTMLElement {
   const nums = group.refs.map((r) => index.numbers.get(itemId(r)) ?? 0);
-  const el = createSpan({ cls: "zotsidian-cite", text: `[${formatNumbers(nums)}]` });
+  const noteStyle = styleCitations(index, cache);
+  const shown = displayCitation(
+    format,
+    nums,
+    group.refs.map((r) => cache.get(r)?.citation),
+    group.texts,
+    noteStyle[0],
+  );
+  const el = createSpan({ cls: "zotsidian-cite" });
+  // Author-date text can be long, so let it wrap like prose; numbers stay together.
+  if (/\p{L}/u.test(shown.text)) el.addClass("zotsidian-cite-text");
+  if (shown.superscript) el.createEl("sup", { text: shown.text });
+  else el.setText(shown.text);
+  const marker = bibliographyMarker(format, noteStyle);
   const order = group.refs.map((_, i) => i).sort((a, b) => nums[a] - nums[b]);
-  const unique = [...new Set(order.map((i) => tooltipText(group.refs[i], nums[i], cache, group.texts[i])))];
+  const unique = [
+    ...new Set(order.map((i) => tooltipText(group.refs[i], marker?.(nums[i]) ?? "", cache, group.texts[i]))),
+  ];
   setTooltip(el, unique.join("\n\n"), { placement: "top" });
   el.setAttr("aria-label", unique.join("\n\n"));
   el.addEventListener("click", (e) => {
@@ -69,24 +91,44 @@ export function renderCitation(
   return el;
 }
 
-export function renderBibliography(index: CitationIndex, cache: ItemCache, heading: string): HTMLElement {
+export function renderBibliography(
+  index: CitationIndex,
+  cache: ItemCache,
+  heading: string,
+  format: CitationFormat,
+): HTMLElement {
   const root = createDiv({ cls: "zotsidian-bibliography" });
   root.createDiv({ cls: "zotsidian-bibliography-heading", text: heading });
   const errors = new Set(index.items.map((r) => cache.error(r)).filter((e): e is string => e !== undefined));
   errors.forEach((text) => root.createDiv({ cls: "zotsidian-bibliography-error", text }));
   const fallback = fallbackTexts(index);
+  const marker = bibliographyMarker(format, styleCitations(index, cache));
   const list = root.createEl("ol", { cls: "zotsidian-bibliography-list" });
-  index.items.forEach((ref, i) => {
+  // A style that cites by author or note lists entries without numbers, alphabetically.
+  let entries = index.items.map((ref, i) => ({ ref, n: i + 1 }));
+  if (!marker) {
+    const sortText = (ref: ItemRef) => {
+      const html = cache.get(ref)?.bibHtml;
+      return html ? plainText(html) : (fallback.get(itemId(ref)) ?? ref.key);
+    };
+    const keyed = entries.map((e) => ({ ...e, text: sortText(e.ref) }));
+    keyed.sort((a, b) => a.text.localeCompare(b.text));
+    entries = keyed;
+    list.addClass("zotsidian-bibliography-unnumbered");
+  }
+  entries.forEach(({ ref, n }) => {
     const li = list.createEl("li", { cls: "zotsidian-bibliography-entry" });
-    // Only on the number, so the entry's text and links keep their usual menu.
-    const number = li.createSpan({ cls: "zotsidian-bibliography-number", text: `[${i + 1}]` });
-    number.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const menu = new Menu();
-      addCopyKeyItems(menu, [ref], [ref.key]);
-      menu.showAtMouseEvent(e);
-    });
+    if (marker) {
+      // Only on the number, so the entry's text and links keep their usual menu.
+      const number = li.createSpan({ cls: "zotsidian-bibliography-number", text: marker(n) });
+      number.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const menu = new Menu();
+        addCopyKeyItems(menu, [ref], [ref.key]);
+        menu.showAtMouseEvent(e);
+      });
+    }
     const body = li.createSpan({ cls: "zotsidian-bibliography-text" });
     const item = cache.get(ref);
     if (item?.bibHtml) {
@@ -123,7 +165,12 @@ function blankText(node: Node | null): boolean {
 }
 
 /** Replaces zotero:// links in a rendered section with numbers, using the numbering of the whole note. */
-export function processReadingSection(el: HTMLElement, index: CitationIndex, cache: ItemCache): void {
+export function processReadingSection(
+  el: HTMLElement,
+  index: CitationIndex,
+  cache: ItemCache,
+  format: CitationFormat,
+): void {
   const anchors = Array.from(el.querySelectorAll("a")).filter(citationAnchor);
   const done = new Set<HTMLAnchorElement>();
   for (const first of anchors) {
@@ -145,7 +192,9 @@ export function processReadingSection(el: HTMLElement, index: CitationIndex, cac
     // Links the note-level index does not know (such as reference-style links) stay as links.
     if (refs.some((r) => !index.numbers.has(itemId(r)))) continue;
     cache.request(refs);
-    first.replaceWith(renderCitation({ refs, texts: members.map((a) => a.textContent ?? "") }, index, cache));
+    first.replaceWith(
+      renderCitation({ refs, texts: members.map((a) => a.textContent ?? "") }, index, cache, format),
+    );
     for (const a of members.slice(1)) a.remove();
     for (const n of between) n.parentNode?.removeChild(n);
   }
@@ -160,6 +209,7 @@ class CitationWidget extends WidgetType {
     private group: CitationGroup,
     private index: CitationIndex,
     private cache: ItemCache,
+    private format: CitationFormat,
     private key: string,
   ) {
     super();
@@ -172,6 +222,7 @@ class CitationWidget extends WidgetType {
       { refs: this.group.links.map((l) => l.item), texts: this.group.links.map((l) => l.text) },
       this.index,
       this.cache,
+      this.format,
     );
   }
 }
@@ -181,6 +232,7 @@ class BibliographyWidget extends WidgetType {
     private index: CitationIndex,
     private cache: ItemCache,
     private heading: string,
+    private format: CitationFormat,
     private key: string,
   ) {
     super();
@@ -189,7 +241,7 @@ class BibliographyWidget extends WidgetType {
     return other.key === this.key;
   }
   toDOM(): HTMLElement {
-    return renderBibliography(this.index, this.cache, this.heading);
+    return renderBibliography(this.index, this.cache, this.heading, this.format);
   }
 }
 
@@ -198,21 +250,22 @@ interface LiveState {
   decorations: DecorationSet;
 }
 
-export function livePreviewExtension(cache: ItemCache, heading: () => string) {
+export function livePreviewExtension(cache: ItemCache, heading: () => string, format: () => CitationFormat) {
   const decorate = (state: EditorState, index: CitationIndex | null): DecorationSet => {
     if (!index || !index.items.length) return Decoration.none;
     cache.request(index.items);
+    const fmt = format();
     const order = index.items.map(itemId).join(",");
     const builder = new RangeSetBuilder<Decoration>();
     const sel = state.selection.ranges;
     for (const group of index.groups) {
       const touched = sel.some((r) => r.from <= group.to && r.to >= group.from);
       if (touched) continue;
-      const key = `${group.links.map((l) => `${itemId(l.item)}|${l.text}`).join(";")}#${order}#${cache.version}`;
+      const key = `${group.links.map((l) => `${itemId(l.item)}|${l.text}`).join(";")}#${order}#${cache.version}#${fmt}`;
       builder.add(
         group.from,
         group.to,
-        Decoration.replace({ widget: new CitationWidget(group, index, cache, key) }),
+        Decoration.replace({ widget: new CitationWidget(group, index, cache, fmt, key) }),
       );
     }
     const end = state.doc.length;
@@ -220,7 +273,7 @@ export function livePreviewExtension(cache: ItemCache, heading: () => string) {
       end,
       end,
       Decoration.widget({
-        widget: new BibliographyWidget(index, cache, heading(), `${order}#${cache.version}#${heading()}`),
+        widget: new BibliographyWidget(index, cache, heading(), fmt, `${order}#${cache.version}#${heading()}#${fmt}`),
         block: true,
         side: 1,
       }),

@@ -1,5 +1,6 @@
 /** Zotero item types and the pure helpers that need no Obsidian or DOM APIs. */
 import type { ItemRef } from "./citations.ts";
+import type { StyleCitation } from "./display.ts";
 
 export interface CslName {
   family?: string;
@@ -29,6 +30,8 @@ export interface ZoteroItem {
   csl: CslItem;
   /** Bibliography entry as HTML, without the style's own number */
   bibHtml: string;
+  /** The style's in-text citation for this item alone, when Zotero formatted one */
+  citation?: StyleCitation;
   itemType: string;
 }
 

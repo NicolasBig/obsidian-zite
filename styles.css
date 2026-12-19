@@ -4,6 +4,10 @@
   white-space: nowrap;
 }
 
+.zotsidian-cite.zotsidian-cite-text {
+  white-space: normal;
+}
+
 .zotsidian-cite:hover {
   color: var(--link-color-hover);
   text-decoration: underline;
@@ -64,4 +68,16 @@ ol.zotsidian-bibliography-list {
 
 .zotsidian-bibliography-links a {
   white-space: nowrap;
+}
+
+/* Author-date and note styles list entries alphabetically, without numbers. */
+.zotsidian-bibliography-unnumbered .zotsidian-bibliography-entry {
+  grid-template-columns: 1fr;
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+
+.zotsidian-bibliography-unnumbered .zotsidian-bibliography-links {
+  grid-column: 1;
+  text-indent: 0;
 }
