@@ -34,6 +34,8 @@ In reading view and live preview, each citation shows as a number such as `[1]` 
 
 Citations inside embedded notes (`![[Other note]]`) and hover previews keep their readable link text instead of numbers, because their numbering would clash with the host note's. Links in frontmatter, code, `%% %%` comments and HTML comments are ignored.
 
+If Zotero is closed or its local API is off, "Zotero offline" appears in the status bar; it is hidden otherwise. While offline, the plugin checks Zotero in the background (after 5 s, then 10 s, 20 s and so on, up to every 5 minutes) and whenever Obsidian gets focus or you open a note. Click the indicator to check now. When Zotero comes back, only the citations that failed are fetched again.
+
 The citation style (default `nature`) and the bibliography heading are in the plugin settings. Any style ID from [zotero.org/styles](https://www.zotero.org/styles) works; Zotero downloads it on first use.
 
 The first time you click a citation, Obsidian asks whether to open `zotero://` links. Tick "Always open zotero:// links" to stop the question.

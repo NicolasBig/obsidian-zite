@@ -31,7 +31,25 @@ export interface ZoteroItem {
   itemType: string;
 }
 
-export class ZoteroError extends Error {}
+/**
+ * What went wrong: Zotero not running ("unreachable"), its local API turned off ("api-off"), a
+ * Zotero too old for the API ("unsupported"), or a request Zotero refused, such as an unknown style
+ * ("http"). Only the first three say anything about Zotero as a whole.
+ */
+export type ZoteroErrorKind = "unreachable" | "api-off" | "unsupported" | "http";
+
+export class ZoteroError extends Error {
+  kind: ZoteroErrorKind;
+  constructor(message: string, kind: ZoteroErrorKind = "http") {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+/** True when the error means Zotero cannot be used right now, rather than one bad request. */
+export function isUnavailable(e: unknown): e is ZoteroError {
+  return e instanceof ZoteroError && e.kind !== "http";
+}
 
 function firstAuthor(csl: CslItem): string {
   const name = csl.author?.[0] ?? csl.editor?.[0];

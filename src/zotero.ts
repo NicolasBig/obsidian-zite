@@ -30,17 +30,27 @@ export class ZoteroClient {
     } catch (e) {
       throw new ZoteroError(
         "Could not reach Zotero. Make sure Zotero is running and its local API is on (Settings → Advanced → Allow other applications on this computer to communicate with Zotero).",
+        "unreachable",
       );
     }
+    // The local API answers 403 to everything when it is turned off; it has no per-library permissions.
     if (res.status === 403) {
       throw new ZoteroError(
         "Zotero's local API is off. Turn it on in Zotero: Settings → Advanced → Allow other applications on this computer to communicate with Zotero.",
+        "api-off",
       );
     }
     if (res.status === 501) {
-      throw new ZoteroError("This version of Zotero does not support the local API Zotsidian needs. Update to Zotero 7 or later.");
+      throw new ZoteroError(
+        "This version of Zotero does not support the local API Zotsidian needs. Update to Zotero 7 or later.",
+        "unsupported",
+      );
     }
-    if (res.status !== 200) throw new ZoteroError(`Zotero returned ${res.status}: ${res.text.slice(0, 200)}`);
+    if (res.status !== 200) {
+      throw new ZoteroError(
+        `Zotero returned ${res.status}: ${res.text.slice(0, 200)}. Run “Reload citations from Zotero” to try again.`,
+      );
+    }
     this.zoteroVersion = res.headers["x-zotero-version"] ?? res.headers["X-Zotero-Version"] ?? this.zoteroVersion;
     return res.json as ApiItem[];
   }
@@ -68,6 +78,11 @@ export class ZoteroClient {
 
   private libraryPath(groupId: string | null): string {
     return groupId ? `/groups/${groupId}` : "/users/0";
+  }
+
+  /** One tiny request through the local API: resolves if Zotero is usable, throws ZoteroError if not. */
+  async ping(): Promise<void> {
+    await this.get("/users/0/items/top", { limit: "1" });
   }
 
   async search(query: string, groupId: string | null = null, limit = 25): Promise<ZoteroItem[]> {

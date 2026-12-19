@@ -1,10 +1,21 @@
-import { App, type MarkdownPostProcessorContext, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
+import {
+  App,
+  type MarkdownPostProcessorContext,
+  MarkdownView,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  TFile,
+  setTooltip,
+} from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { type CitationIndex, indexCitations, itemId } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import { EXPORT_CLASS, exportToGoogleDocs } from "./export.ts";
 import { CitationModal } from "./modal.ts";
 import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
+import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
 
 interface ZotsidianSettings {
@@ -21,6 +32,8 @@ export default class ZotsidianPlugin extends Plugin {
   settings: ZotsidianSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
+  status!: ZoteroStatus;
+  private statusEl!: HTMLElement;
   /** Citation order last used in reading view, per file, to spot sections numbered with a stale order */
   private readingOrder = new Map<string, string>();
   private rerenderTimer: number | null = null;
@@ -30,11 +43,13 @@ export default class ZotsidianPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.client = new ZoteroClient(() => this.settings.style);
+    this.status = new ZoteroStatus(() => this.client.ping());
     this.cache = new ItemCache(this.client);
 
     this.registerEditorExtension(livePreviewExtension(this.cache, () => this.settings.bibliographyHeading));
     this.registerMarkdownPostProcessor((el, ctx) => this.postProcess(el, ctx));
     this.register(this.cache.onUpdate((ids) => this.refreshViews(ids)));
+    this.setUpStatus();
 
     this.addCommand({
       id: "insert-citation",
@@ -61,8 +76,38 @@ export default class ZotsidianPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.status.destroy();
     this.cache.destroy();
     if (this.rerenderTimer !== null) window.clearTimeout(this.rerenderTimer);
+  }
+
+  /** A status-bar item that appears only while Zotero is offline, and pings on focus or note open. */
+  private setUpStatus(): void {
+    this.statusEl = this.addStatusBarItem();
+    this.statusEl.addClass("zotsidian-status", "mod-clickable");
+    this.statusEl.setText("Zotero offline");
+    this.updateStatusBar();
+    this.registerDomEvent(this.statusEl, "click", async () => {
+      if (!(await this.checkZotero()) && this.status.message) new Notice(this.status.message, 8000);
+    });
+    this.register(connectCacheToStatus(this.cache, this.status));
+    this.register(this.status.onChange(() => this.updateStatusBar()));
+    this.registerDomEvent(window, "focus", () => void this.checkZotero());
+    this.registerEvent(this.app.workspace.on("file-open", () => void this.checkZotero()));
+    this.app.workspace.onLayoutReady(() => void this.checkZotero());
+  }
+
+  /** Pings Zotero now and, if it is usable, retries failed items (see ItemCache.retryFailed). */
+  private async checkZotero(): Promise<boolean> {
+    const ok = await this.status.check();
+    if (ok) this.cache.retryFailed();
+    return ok;
+  }
+
+  private updateStatusBar(): void {
+    const offline = this.status.state === "offline";
+    this.statusEl.toggle(offline);
+    if (offline) setTooltip(this.statusEl, `${this.status.message ?? "Zotero is not reachable."} Click to retry.`, { placement: "top" });
   }
 
   private indexFor(text: string): CitationIndex {

@@ -32,7 +32,7 @@ const STATUS: Record<ItemState, string> = {
   loaded: "",
   loading: " (loading…)",
   missing: " (not found in Zotero)",
-  failed: " (Zotero unavailable)",
+  failed: " (could not load from Zotero)",
 };
 
 function tooltipText(ref: ItemRef, n: number, cache: ItemCache, fallback: string): string {
@@ -63,7 +63,8 @@ export function renderCitation(
 export function renderBibliography(index: CitationIndex, cache: ItemCache, heading: string): HTMLElement {
   const root = createDiv({ cls: "zotsidian-bibliography" });
   root.createDiv({ cls: "zotsidian-bibliography-heading", text: heading });
-  if (cache.lastError) root.createDiv({ cls: "zotsidian-bibliography-error", text: cache.lastError });
+  const errors = new Set(index.items.map((r) => cache.error(r)).filter((e): e is string => e !== undefined));
+  errors.forEach((text) => root.createDiv({ cls: "zotsidian-bibliography-error", text }));
   const fallback = fallbackTexts(index);
   const list = root.createEl("ol", { cls: "zotsidian-bibliography-list" });
   index.items.forEach((ref, i) => {
