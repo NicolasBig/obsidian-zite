@@ -50,7 +50,7 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 
 ## Install
 
-Once Zite is listed in Obsidian's community plugin directory, install it from Settings → Community plugins → Browse by searching for "Zite". Until then, use [BRAT](https://github.com/TfTHacker/obsidian42-brat). No release has been published yet, so until the first one is out, build Zite from source as described in [CONTRIBUTING.md](https://github.com/jowch/Zite/blob/main/CONTRIBUTING.md).
+Once Zite is listed in Obsidian's community plugin directory, install it from Settings → Community plugins → Browse by searching for "Zite". Until then, use [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 
 1. Install and enable BRAT from Settings → Community plugins.
 2. Run **BRAT: Add a beta plugin for testing** and enter `https://github.com/jowch/Zite`.
