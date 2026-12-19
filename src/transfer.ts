@@ -82,6 +82,8 @@ export interface DocumentOptions {
   title: string;
   bodyHtml: string;
   hasCitations: boolean;
+  /** Whether to add the heading and bibliography field; with neither, Zotero inserts no bibliography */
+  includeBibliography: boolean;
   bibliographyHeading: string;
   styleId: string;
   zoteroVersion: string;
@@ -100,7 +102,7 @@ export function transferDocument(o: DocumentOptions): string {
     `<p>ZOTERO_TRANSFER_DOCUMENT</p><p> </p>` +
     `<p>Exported from Obsidian by Zotsidian. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
     o.bodyHtml +
-    (o.hasCitations
+    (o.hasCitations && o.includeBibliography
       ? (o.bibliographyHeading ? `<h2>${escapeHtml(o.bibliographyHeading)}</h2>` : "") +
         `<p><a href="${DOCS_URL}">BIBL ${escapeHtml('{"uncited":[],"omitted":[],"custom":[]}')} CSL_BIBLIOGRAPHY</a></p>`
       : "") +

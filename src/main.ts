@@ -25,12 +25,15 @@ interface ZotsidianSettings {
   style: string;
   bibliographyHeading: string;
   citationFormat: CitationFormat;
+  /** Whether Export to Google Docs adds the bibliography */
+  exportBibliography: boolean;
 }
 
 const DEFAULT_SETTINGS: ZotsidianSettings = {
   style: "nature",
   bibliographyHeading: "References",
   citationFormat: "brackets",
+  exportBibliography: true,
 };
 
 export default class ZotsidianPlugin extends Plugin {
@@ -207,6 +210,7 @@ export default class ZotsidianPlugin extends Plugin {
     try {
       const result = await exportToGoogleDocs(this.app, file, this.cache, {
         styleId: this.settings.style,
+        includeBibliography: this.settings.exportBibliography,
         bibliographyHeading: this.settings.bibliographyHeading,
         zoteroVersion: () => this.client.zoteroVersion,
       });
@@ -227,6 +231,7 @@ export default class ZotsidianPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
     if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
+    if (typeof this.settings.exportBibliography !== "boolean") this.settings.exportBibliography = DEFAULT_SETTINGS.exportBibliography;
   }
 
   async setCitationFormat(format: CitationFormat): Promise<void> {
@@ -357,6 +362,16 @@ class ZotsidianSettingTab extends PluginSettingTab {
         .setValue(this.plugin.settings.bibliographyHeading)
         .onChange((value) => void this.plugin.setBibliographyHeading(value)),
     );
+
+    new Setting(containerEl)
+      .setName("Include bibliography in export")
+      .setDesc("When off, Export to Google Docs leaves out the bibliography and its heading, so Zotero → Refresh adds none.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.exportBibliography).onChange(async (value) => {
+          this.plugin.settings.exportBibliography = value;
+          await this.plugin.saveData(this.plugin.settings);
+        }),
+      );
   }
 
   /** Applies a custom style ID still waiting on its typing pause. */

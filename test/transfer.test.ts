@@ -70,6 +70,7 @@ test("document has the four-paragraph header, bibliography and preferences", () 
     title: "N <1>",
     bodyHtml: "<p>Body</p>",
     hasCitations: true,
+    includeBibliography: true,
     bibliographyHeading: "Works cited",
     styleId: "apa",
     zoteroVersion: "10.0.11",
@@ -92,6 +93,7 @@ test("no bibliography without citations", () => {
     title: "N",
     bodyHtml: "",
     hasCitations: false,
+    includeBibliography: true,
     bibliographyHeading: "References",
     styleId: "http://www.zotero.org/styles/nature",
     zoteroVersion: "",
@@ -99,4 +101,22 @@ test("no bibliography without citations", () => {
   assert.ok(!html.includes("CSL_BIBLIOGRAPHY"));
   assert.match(html, /zotero-version=&quot;7\.0&quot;/);
   assert.match(html, /styles\/nature&quot;/);
+});
+
+test("bibliography setting off leaves out the heading and field but keeps citations and preferences", () => {
+  const field = citationField([item("AAAAAAAA")], "abcdefgh");
+  const html = transferDocument({
+    title: "N",
+    bodyHtml: `<p>Body ${field}</p>`,
+    hasCitations: true,
+    includeBibliography: false,
+    bibliographyHeading: "Works cited",
+    styleId: "apa",
+    zoteroVersion: "10.0.11",
+  });
+  assert.ok(!html.includes("CSL_BIBLIOGRAPHY"));
+  assert.ok(!html.includes("Works cited"));
+  assert.ok(html.includes(field));
+  assert.match(html, /<p><a href="https:\/\/www\.zotero\.org\/google-docs\/\?">DOCUMENT_PREFERENCES /);
+  assert.ok(html.startsWith('<!DOCTYPE html><html><head><meta charset="utf-8"><title>N</title></head><body><p>ZOTERO_TRANSFER_DOCUMENT</p>'));
 });

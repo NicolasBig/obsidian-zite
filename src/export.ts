@@ -23,6 +23,7 @@ function simplify(root: HTMLElement): void {
 
 export interface ExportOptions {
   styleId: string;
+  includeBibliography: boolean;
   bibliographyHeading: string;
   zoteroVersion: () => string;
 }
@@ -58,6 +59,7 @@ export async function exportToGoogleDocs(
     title: file.basename,
     bodyHtml: replaceTokens(container.innerHTML, fields),
     hasCitations: index.items.length > 0,
+    includeBibliography: options.includeBibliography,
     bibliographyHeading: options.bibliographyHeading,
     styleId: options.styleId,
     zoteroVersion: options.zoteroVersion(),
