@@ -1,5 +1,22 @@
 import esbuild from "esbuild";
 import builtins from "builtin-modules";
+import { copyFileSync, mkdirSync, watch } from "node:fs";
+
+// dist/ is a complete plugin folder: the bundle plus copies of these files.
+// The originals stay at the repo root, where Obsidian's community listing reads manifest.json.
+const outdir = "dist";
+const staticFiles = ["manifest.json", "styles.css"];
+
+function copyStatic(file) {
+  mkdirSync(outdir, { recursive: true });
+  try {
+    copyFileSync(file, `${outdir}/${file}`);
+    return true;
+  } catch (err) {
+    if (err.code === "ENOENT") return false; // mid-save or mid-checkout; the next event copies it
+    throw err;
+  }
+}
 
 const prod = process.argv[2] === "production";
 
@@ -27,12 +44,19 @@ const ctx = await esbuild.context({
   logLevel: "info",
   sourcemap: prod ? false : "inline",
   treeShaking: true,
-  outfile: "main.js",
+  outfile: `${outdir}/main.js`,
 });
+
+staticFiles.forEach(copyStatic);
 
 if (prod) {
   await ctx.rebuild();
   process.exit(0);
 } else {
   await ctx.watch();
+  // Neither file is part of the bundle, so esbuild does not watch them. Watch the
+  // folder, not the files: a rename-based save replaces the file and ends a per-file watch.
+  watch(".", (_event, name) => {
+    if (staticFiles.includes(name) && copyStatic(name)) console.log(`copied ${name} to ${outdir}/`);
+  });
 }

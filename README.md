@@ -5,7 +5,7 @@ An Obsidian plugin for citing items from Zotero. It talks to Zotero's local API,
 ## Setup
 
 1. In Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**.
-2. Build the plugin (`npm install && npm run build`) and copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/zotsidian/`.
+2. Build the plugin (`npm install && npm run build`) and copy the contents of `dist/` (`main.js`, `manifest.json` and `styles.css`) into `<vault>/.obsidian/plugins/zotsidian/`.
 3. Enable Zotsidian under Settings → Community plugins.
 
 ## How citations are stored
@@ -42,6 +42,6 @@ The first time you click a citation, Obsidian asks whether to open `zotero://` l
 
 ```bash
 npm install
-npm run dev     # rebuilds main.js on change
+npm run dev     # rebuilds dist/ on change
 npm test        # citation parsing tests
 ```

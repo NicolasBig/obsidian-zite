@@ -1,5 +1,7 @@
 node_modules/
-main.js
+dist/
+# Build output from before dist/ existed
+/main.js
 *.map
 data.json
 .DS_Store
