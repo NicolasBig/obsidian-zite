@@ -11,6 +11,13 @@ function el(name: string, attrs: Record<string, string> | null, ...kids: (DomNod
   return { nodeType: 1, nodeName: name.toUpperCase(), textContent, childNodes, getAttribute: (n) => attrs?.[n] ?? null };
 }
 
+/** A block's list without the shared per-level kinds, for comparing. */
+const listOf = (b: { list?: { kinds?: unknown } }) => {
+  if (!b.list) return undefined;
+  const { kinds: _, ...rest } = b.list;
+  return rest;
+};
+
 const cite = { label: "(Lee, 2019)", code: "ITEM CSL_CITATION {}" };
 
 test("blocks keep headings, inline formatting, links and citations", () => {
@@ -42,7 +49,7 @@ test("nested lists continue their top list one level down; each top list is its 
     el("pre", null, el("code", null, "a  b\n\nc\n")),
   );
   const blocks = noteBlocks(root, []);
-  assert.deepEqual(blocks.map((b) => [b.runs.map((r) => (r as { text: string }).text).join(""), b.list, b.quote]), [
+  assert.deepEqual(blocks.map((b) => [b.runs.map((r) => (r as { text: string }).text).join(""), listOf(b), b.quote]), [
     ["one", { group: 0, ordered: false, nest: 0 }, undefined],
     ["inner", { group: 0, ordered: false, nest: 1 }, undefined],
     ["two", { group: 0, ordered: false, nest: 0 }, undefined],
@@ -57,7 +64,8 @@ test("nested lists continue their top list one level down; each top list is its 
 
 test("buttons, inputs and empty blocks leave nothing behind", () => {
   const root = el("div", null, el("p", null, " "), el("li", null, el("input", null), "task"), el("button", null, "Copy"));
-  assert.deepEqual(noteBlocks(root, []), [{ runs: [{ text: "task" }], list: { group: 0, ordered: false, nest: 0 } }]);
+  const blocks = noteBlocks(root, []);
+  assert.deepEqual(blocks.map((b) => [b.runs, listOf(b)]), [[[{ text: "task" }], { group: 0, ordered: false, nest: 0 }]]);
 });
 
 test("a list item's later paragraphs are indented under it, not new items", () => {
@@ -75,5 +83,21 @@ test("a list item's later paragraphs are indented under it, not new items", () =
 
 test("an ordered list's start attribute carries over", () => {
   const blocks = noteBlocks(el("ol", { start: "3" }, el("li", null, "c")), []);
-  assert.deepEqual(blocks[0].list, { group: 0, ordered: true, nest: 0, start: 3 });
+  assert.deepEqual(listOf(blocks[0]), { group: 0, ordered: true, nest: 0, start: 3 });
+});
+
+test("a nested list of the other kind starts its own Docs list; deeper lists follow their parent", () => {
+  // - a > 1. x ; - b > - y > 1. q1, 2. ... ; - c > 1. z
+  const root = el(
+    "ul", null,
+    el("li", null, "a", el("ol", null, el("li", null, "x"))),
+    el("li", null, "b", el("ul", null, el("li", null, "y", el("ol", null, el("li", null, "q"))))),
+    el("li", null, "c", el("ol", null, el("li", null, "z"))),
+  );
+  const blocks = noteBlocks(root, []);
+  const groups = Object.fromEntries(blocks.map((b) => [(b.runs[0] as { text: string }).text, b.list!.group]));
+  assert.deepEqual(groups, { a: 0, x: 0, b: 0, y: 1, q: 1, c: 0, z: 0 });
+  const y = blocks.find((b) => (b.runs[0] as { text: string }).text === "y")!;
+  assert.deepEqual(y.list!.kinds, [false, false, true]);
+  assert.equal(y.list!.top, 0);
 });

@@ -120,10 +120,22 @@ export function noteBlocks(root: DomNode, citations: (ClipCitation | undefined)[
     if (/^H[1-6]$/.test(tag)) ctx.heading = Number(tag[1]);
     else if (tag === "BLOCKQUOTE") ctx.quote = true;
     else if (tag === "UL" || tag === "OL") {
-      // A nested list continues its top-level list one level deeper.
-      ctx.list = outer.list
-        ? { group: outer.list.group, ordered: tag === "OL", nest: outer.list.nest + 1 }
-        : { group: groups++, ordered: tag === "OL", nest: 0 };
+      // A nested list continues its parent's Docs list one level deeper. A Docs list sets one
+      // kind (bullets or numbers) per level, so a nested list of the other kind than that level
+      // already has starts a Docs list of its own, keeping its ancestors' kinds above it.
+      const nest = outer.list ? outer.list.nest + 1 : 0;
+      const ordered = tag === "OL";
+      const parent = outer.list;
+      if (parent && (parent.kinds![Math.min(nest, 8)] ?? ordered) === ordered) {
+        parent.kinds![Math.min(nest, 8)] = ordered;
+        ctx.list = { group: parent.group, ordered, nest, kinds: parent.kinds };
+        if (parent.top !== undefined) ctx.list.top = parent.top;
+      } else {
+        const kinds = parent ? parent.kinds!.slice(0, Math.min(nest, 8)) : [];
+        kinds[Math.min(nest, 8)] = ordered;
+        ctx.list = { group: groups++, ordered, nest, kinds };
+        if (parent) ctx.list.top = parent.top ?? parent.group;
+      }
       const start = Number(node.getAttribute?.("start") ?? 1);
       if (!outer.list && tag === "OL" && Number.isInteger(start) && start > 1) ctx.list.start = start;
       ctx.item = undefined;
@@ -136,7 +148,7 @@ export function noteBlocks(root: DomNode, citations: (ClipCitation | undefined)[
       return;
     }
     if (tag === "LI") {
-      if (!outer.list) ctx.list = { group: groups++, ordered: false, nest: 0 };
+      if (!outer.list) ctx.list = { group: groups++, ordered: false, nest: 0, kinds: [false] };
       ctx.item = { started: false };
     }
     children(node, {}, ctx);

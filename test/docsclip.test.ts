@@ -239,3 +239,30 @@ test("a numbered list keeps its start number", () => {
   const levels = resolved.dsl_entitymap[slice("list").stsl_styles[1].ls_id].le_nb;
   assert.deepEqual([levels.nl_0.b_sn, levels.nl_1.b_sn], [2, 1]);
 });
+
+test("a list's own level kinds, when given, set its glyphs", () => {
+  const kinds = [false, true, true];
+  const { json } = buildSlice([
+    { runs: ["y"], list: { group: 1, ordered: false, nest: 1, kinds: [false, false, true] } },
+    { runs: ["q"], list: { group: 1, ordered: true, nest: 2, kinds: [false, false, true] } },
+    { runs: ["a"], list: { group: 0, ordered: false, nest: 0, kinds } },
+  ]);
+  const { resolved, slice } = resolvedOf(json);
+  const lists = slice("list").stsl_styles;
+  assert.equal(lists[1].ls_id, lists[3].ls_id);
+  assert.notEqual(lists[1].ls_id, lists[5].ls_id);
+  const own = resolved.dsl_entitymap[lists[1].ls_id].le_nb;
+  assert.deepEqual([own.nl_1.b_gt, own.nl_2.b_gt, own.nl_2.b_gf], [9, 10, "%2."]);
+  assert.equal(resolved.dsl_entitymap[lists[5].ls_id].le_nb.nl_1.b_gt, 10);
+});
+
+test("items of one top-level list stay tight across a nested list of its own", () => {
+  const { json } = buildSlice([
+    { runs: ["b"], list: { group: 0, ordered: false, nest: 0 } },
+    { runs: ["y"], list: { group: 1, ordered: false, nest: 1, top: 0 } },
+    { runs: ["c"], list: { group: 0, ordered: false, nest: 0 } },
+    ["after"],
+  ]);
+  const para = resolvedOf(json).slice("paragraph").stsl_styles;
+  assert.deepEqual([1, 3, 5].map((i) => para[i].ps_sa), [0, 0, 8]);
+});
