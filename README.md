@@ -8,9 +8,15 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 
 ![Typing "attention" in the Cite picker lists matching Zotero items](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/picker.png)
 
+*Type a few words to find a paper in Zotero, then press Enter to cite it.*
+
 ![Hovering a citation shows the formatted reference and the cited highlight](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/hover.png)
 
+*Hover a citation to see the full reference and, for a highlight, the passage you cited.*
+
 ![Pasting a note into Google Docs, choosing Zotero → Refresh, then clicking a citation to show Edit with Zotero](https://raw.githubusercontent.com/jowch/Zite/main/docs/images/docs-paste.gif)
+
+*Paste into Google Docs and choose Zotero → Refresh: your citations become live Zotero citations in the document's style, which you can click to edit with Zotero.*
 
 ## Features
 
