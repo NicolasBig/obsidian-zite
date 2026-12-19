@@ -81,7 +81,7 @@ export class ZoteroClient {
     }
     if (res.status === 501) {
       throw new ZoteroError(
-        "This version of Zotero does not support the local API Simple Zotero needs. Update to Zotero 7 or later.",
+        "This version of Zotero does not support the local API Zite needs. Update to Zotero 7 or later.",
         "unsupported",
       );
     }

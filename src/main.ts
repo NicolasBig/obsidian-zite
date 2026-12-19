@@ -36,7 +36,7 @@ import {
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
 
-interface SimpleZoteroSettings {
+interface ZiteSettings {
   style: string;
   bibliographyHeading: string;
   citationFormat: CitationFormat;
@@ -50,7 +50,7 @@ interface SimpleZoteroSettings {
   zoteroDataDir: string;
 }
 
-const DEFAULT_SETTINGS: SimpleZoteroSettings = {
+const DEFAULT_SETTINGS: ZiteSettings = {
   style: "nature",
   bibliographyHeading: "References",
   citationFormat: "brackets",
@@ -60,8 +60,8 @@ const DEFAULT_SETTINGS: SimpleZoteroSettings = {
   zoteroDataDir: "",
 };
 
-export default class SimpleZoteroPlugin extends Plugin {
-  settings: SimpleZoteroSettings = DEFAULT_SETTINGS;
+export default class ZitePlugin extends Plugin {
+  settings: ZiteSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
   /** Annotations cited in notes: their text, page and file, loaded apart from the items they cite */
@@ -166,7 +166,7 @@ export default class SimpleZoteroPlugin extends Plugin {
       },
     });
 
-    this.addSettingTab(new SimpleZoteroSettingTab(this.app, this));
+    this.addSettingTab(new ZiteSettingTab(this.app, this));
   }
 
   onunload(): void {
@@ -181,7 +181,7 @@ export default class SimpleZoteroPlugin extends Plugin {
   /** A status-bar item that appears only while Zotero is offline, and pings on focus or note open. */
   private setUpStatus(): void {
     this.statusEl = this.addStatusBarItem();
-    this.statusEl.addClass("simple-zotero-status", "mod-clickable");
+    this.statusEl.addClass("zite-status", "mod-clickable");
     this.statusEl.setText("Zotero offline");
     this.updateStatusBar();
     this.registerDomEvent(this.statusEl, "click", async () => {
@@ -356,7 +356,7 @@ export default class SimpleZoteroPlugin extends Plugin {
       try {
         return await addMacPasteboardType(WEBKIT_CUSTOM_TYPE, bytes, plain);
       } catch (err) {
-        console.warn("Simple Zotero: couldn't add Safari's clipboard data", err);
+        console.warn("Zite: couldn't add Safari's clipboard data", err);
         return false;
       }
     };
@@ -400,7 +400,7 @@ export default class SimpleZoteroPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const saved = (await this.loadData()) as Partial<SimpleZoteroSettings> | null;
+    const saved = (await this.loadData()) as Partial<ZiteSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
     if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
     if (typeof this.settings.exportBibliography !== "boolean") this.settings.exportBibliography = DEFAULT_SETTINGS.exportBibliography;
@@ -468,7 +468,7 @@ const COMMON_STYLES: Record<string, string> = {
 };
 const CUSTOM_STYLE = "custom";
 
-class SimpleZoteroSettingTab extends PluginSettingTab {
+class ZiteSettingTab extends PluginSettingTab {
   private styleTimer: number | null = null;
   private commitStyle: (() => void) | null = null;
   /** The user picked "Custom…" in the style dropdown */
@@ -478,7 +478,7 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
 
   constructor(
     app: App,
-    private plugin: SimpleZoteroPlugin,
+    private plugin: ZitePlugin,
   ) {
     super(app, plugin);
   }
@@ -551,7 +551,7 @@ class SimpleZoteroSettingTab extends PluginSettingTab {
 
   getControlValue(key: string): unknown {
     if (key === "style") return this.showCustomStyle() ? CUSTOM_STYLE : this.plugin.settings.style;
-    return this.plugin.settings[key as keyof SimpleZoteroSettings];
+    return this.plugin.settings[key as keyof ZiteSettings];
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {

@@ -15,8 +15,8 @@ import {
   transferDocument,
 } from "./transfer.ts";
 
-/** Class on the export render container; Simple Zotero's reading-view post-processor leaves it alone. */
-export const EXPORT_CLASS = "simple-zotero-export";
+/** Class on the export render container; Zite's reading-view post-processor leaves it alone. */
+export const EXPORT_CLASS = "zite-export";
 
 /** Leaves plain HTML that Google Docs imports cleanly. */
 function simplify(root: HTMLElement): void {

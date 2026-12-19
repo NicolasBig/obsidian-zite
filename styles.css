@@ -1,58 +1,58 @@
-.simple-zotero-cite {
+.zite-cite {
   color: var(--link-color);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.simple-zotero-cite.simple-zotero-cite-text {
+.zite-cite.zite-cite-text {
   white-space: normal;
 }
 
-.simple-zotero-cite:hover {
+.zite-cite:hover {
   color: var(--link-color-hover);
   text-decoration: underline;
 }
 
-.simple-zotero-bibliography {
+.zite-bibliography {
   margin-top: 2em;
   padding-top: 0.75em;
   border-top: 1px solid var(--background-modifier-border);
   font-size: var(--font-smaller);
 }
 
-.simple-zotero-bibliography-heading {
+.zite-bibliography-heading {
   font-weight: var(--font-semibold);
   font-size: var(--font-ui-medium);
   margin-bottom: 0.5em;
 }
 
-.simple-zotero-bibliography-error {
+.zite-bibliography-error {
   color: var(--text-error);
   margin-bottom: 0.5em;
 }
 
-ol.simple-zotero-bibliography-list {
+ol.zite-bibliography-list {
   list-style: none;
   padding-left: 0;
   margin: 0;
 }
 
-.simple-zotero-bibliography-entry {
+.zite-bibliography-entry {
   display: grid;
   grid-template-columns: 2.5em 1fr;
   margin-bottom: 0.4em;
 }
 
-.simple-zotero-bibliography-number {
+.zite-bibliography-number {
   color: var(--text-muted);
 }
 
-.simple-zotero-bibliography-status {
+.zite-bibliography-status {
   color: var(--text-muted);
   font-style: italic;
 }
 
-.simple-zotero-bibliography-links {
+.zite-bibliography-links {
   grid-column: 2;
   display: flex;
   flex-wrap: wrap;
@@ -60,47 +60,47 @@ ol.simple-zotero-bibliography-list {
   font-size: var(--font-smallest);
 }
 
-.simple-zotero-suggestion-meta,
-.simple-zotero-suggestion-library {
+.zite-suggestion-meta,
+.zite-suggestion-library {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.simple-zotero-bibliography-links a {
+.zite-bibliography-links a {
   white-space: nowrap;
 }
 
 /* "Copy key" sits with the Article and Zotero links and looks like one. */
-.simple-zotero-bibliography-links button.simple-zotero-copy-key {
+.zite-bibliography-links button.zite-copy-key {
   all: unset;
   color: var(--link-color);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.simple-zotero-bibliography-links button.simple-zotero-copy-key:hover {
+.zite-bibliography-links button.zite-copy-key:hover {
   text-decoration: underline;
 }
 
-.simple-zotero-bibliography-links button.simple-zotero-copy-key:focus-visible {
+.zite-bibliography-links button.zite-copy-key:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
 
 /* Author-date and note styles list entries alphabetically, without numbers. */
-.simple-zotero-bibliography-unnumbered .simple-zotero-bibliography-entry {
+.zite-bibliography-unnumbered .zite-bibliography-entry {
   grid-template-columns: 1fr;
   padding-left: 1.5em;
   text-indent: -1.5em;
 }
 
-.simple-zotero-bibliography-unnumbered .simple-zotero-bibliography-links {
+.zite-bibliography-unnumbered .zite-bibliography-links {
   grid-column: 1;
   text-indent: 0;
 }
 
 /* Hover card for citations of Zotero annotations: the reference, then each highlight or image. */
-.simple-zotero-hover-card {
+.zite-hover-card {
   position: fixed;
   z-index: var(--layer-tooltip);
   max-width: min(420px, 90vw);
@@ -116,18 +116,18 @@ ol.simple-zotero-bibliography-list {
   pointer-events: none;
 }
 
-.simple-zotero-hover-entry + .simple-zotero-hover-entry {
+.zite-hover-entry + .zite-hover-entry {
   margin-top: 8px;
 }
 
-.simple-zotero-hover-annotation {
+.zite-hover-annotation {
   margin-top: 6px;
   padding-left: 8px;
   border-left: 2px solid var(--background-modifier-border);
 }
 
 /* Long quotes end in an ellipsis rather than running off the card's bottom edge. */
-.simple-zotero-hover-quote {
+.zite-hover-quote {
   font-style: italic;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -135,18 +135,18 @@ ol.simple-zotero-bibliography-list {
   overflow: hidden;
 }
 
-.simple-zotero-hover-comment,
-.simple-zotero-hover-page,
-.simple-zotero-hover-status {
+.zite-hover-comment,
+.zite-hover-page,
+.zite-hover-status {
   color: var(--text-muted);
 }
 
-.simple-zotero-hover-image img {
+.zite-hover-image img {
   display: block;
   max-width: 100%;
   max-height: 30vh;
   margin: 2px 0;
 
-.simple-zotero-small-caps {
+.zite-small-caps {
   font-variant: small-caps;
 }

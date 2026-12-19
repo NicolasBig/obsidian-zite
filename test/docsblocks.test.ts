@@ -24,7 +24,7 @@ test("blocks keep headings, inline formatting, links and citations", () => {
   const root = el(
     "div", null,
     el("h2", null, "  Results "),
-    el("p", null, "Peptides ", el("strong", null, "form"), " ", el("em", null, "fibrils"), " SIMPLEZOTEROCITE0X.\n  Then ",
+    el("p", null, "Peptides ", el("strong", null, "form"), " ", el("em", null, "fibrils"), " ZITECITE0X.\n  Then ",
       el("code", null, "x()"), " and ", el("a", { href: "https://example.org" }, "a site"), " and ",
       el("a", { href: "Note.md" }, "a note"), el("br", null), " next line "),
   );

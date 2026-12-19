@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Simple Zotero are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Zite are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Each pull request that changes what users see or do adds a line under **Unreleased**, written for users rather than as a commit summary.
 
@@ -17,7 +17,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - Bibliography entries link to the **Article** (its DOI, or its web URL when it has no DOI) and to the item in **Zotero**. Hovering the Article link shows the full DOI or URL. ([#8])
 - **Citation display** setting: brackets `[1]`, parentheses `(1)`, superscript ¹, or the citation style's own in-text form, including author-date styles such as `(Lee et al., 2019)`. Author-date styles get an unnumbered bibliography, sorted alphabetically. ([#10])
 - **Citation style** setting: a list of common styles, or **Custom…** for any style ID from zotero.org/styles. The default is Nature. ([#1], [#10])
-- **Copy with citations** command: copies the note so it pastes anywhere in a Google Doc, new or existing, in Chrome or Safari, with live Zotero citations. The same copy pastes into a Word document on macOS, where each citation arrives as a Zotero field. Headings, bold, italics, code, links, lists and quotes come through as Docs formatting. Choose Zotero → Refresh afterwards, in either app, to format and number the citations. In Google Docs it relies on Google Docs' undocumented clipboard format; the two transfer-format commands remain as fallbacks. ([#14], [#16], [#18])
+- **Copy with citations** command: copies the note so it pastes anywhere in a Google Doc, new or existing, in Chrome or Safari, with live Zotero citations. The same copy pastes into a Word document, where each citation arrives as a Zotero field (tested on macOS). Headings, bold, italics, code, links, lists and quotes come through as Docs formatting. Choose Zotero → Refresh afterwards, in either app, to format and number the citations. In Google Docs it relies on Google Docs' undocumented clipboard format; the two transfer-format commands remain as fallbacks. ([#14], [#16], [#18])
 - **Export to Google Docs** command: writes `<note> (Google Docs).html`, in Zotero's transfer format, next to the note. Upload it to Google Drive, open it in Google Docs and choose Zotero → Refresh to get live Zotero citations and a bibliography. ([#1])
 - **Copy for Google Docs (Zotero transfer)** command: puts the same transfer document on the clipboard, to paste into a new, empty Google Doc. ([#13])
 - **Include bibliography in export** setting (on by default), to export only the citations. ([#12])
@@ -28,14 +28,14 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - **Reload citations from Zotero** command. ([#1])
 - Citations of Zotero highlights and other annotations. **Cite highlight**, or Tab in the Cite picker, searches the text and comments of your annotations. The citation cites the annotation's item, so numbering, the bibliography and exports treat it like any other citation of that item. Hovering shows the highlighted text, its comment and page, or the image for an image annotation; clicking opens the PDF in Zotero at the highlight. ([#20])
 - **Page numbers from highlights** setting (off by default): citations of highlights show the page in the note and pass it to Zotero in Copy with citations and the Google Docs export. ([#20])
-- Simple Zotero's settings now appear in the search box of Obsidian's Settings window. ([#22])
+- Zite's settings now appear in the search box of Obsidian's Settings window. ([#22])
 - **Show image highlights** setting (on by default): turn it off and the plugin reads no files outside your vault. ([#23])
 
 ### Changed
 
 These matter only if you installed a development build.
 
-- The plugin is now called Simple Zotero (formerly Obstero, then Zotsidian), with plugin ID `simple-zotero`, because Obsidian's directory doesn't allow names with parts of "Obsidian" in them. Move it to `.obsidian/plugins/simple-zotero/`, and copy `data.json` from the old plugin folder to keep your settings. CSS classes now start with `simple-zotero-` instead of `zotsidian-`, so update any CSS snippet that styles them. ([#2], [#21])
+- The plugin is now called Zite (formerly Obstero, Zotsidian, then Simple Zotero), with plugin ID `zite`, and the repository moved to github.com/jowch/Zite. Obsidian's directory doesn't allow names with parts of "Obsidian" in them. Move the plugin to `.obsidian/plugins/zite/`, and copy `data.json` from the old plugin folder to keep your settings. CSS classes now start with `zite-` instead of `simple-zotero-` (or `zotsidian-`), so update any CSS snippet that styles them. ([#2], [#21], [#24])
 - The transfer-format commands are renamed **Copy for a new Google Doc (Zotero transfer format)** and **Export to Google Docs (file for a new Doc)**, and the copy's command ID changed, so re-assign any hotkey you gave it. ([#14])
 - **Insert citation** is renamed **Cite (insert citation)**, so typing `/cite` finds it when Obsidian's Slash commands core plugin is on. Its command ID is unchanged, so hotkeys keep working. ([#17])
 - **Copy for Google Docs** is now **Copy with citations**. Its command ID is unchanged, so hotkeys keep working. ([#18])
@@ -49,25 +49,26 @@ These matter only if you installed a development build.
 
 - Titles with Zotero's rich-text formatting, such as *Balanus amphitrite* or α₂, show in the picker in italics, subscript, superscript, bold or small caps instead of as raw `<i>` and `<sub>` tags with gaps around them. Typing matches the visible words only, so `sub` no longer finds every title with a subscript, and inserted link text never contains tags. ([#19])
 
-[Unreleased]: https://github.com/jowch/zotsidian/commits/main
-[#1]: https://github.com/jowch/zotsidian/pull/1
-[#2]: https://github.com/jowch/zotsidian/pull/2
-[#4]: https://github.com/jowch/zotsidian/pull/4
-[#5]: https://github.com/jowch/zotsidian/pull/5
-[#6]: https://github.com/jowch/zotsidian/pull/6
-[#7]: https://github.com/jowch/zotsidian/pull/7
-[#8]: https://github.com/jowch/zotsidian/pull/8
-[#9]: https://github.com/jowch/zotsidian/pull/9
-[#10]: https://github.com/jowch/zotsidian/pull/10
-[#11]: https://github.com/jowch/zotsidian/pull/11
-[#12]: https://github.com/jowch/zotsidian/pull/12
-[#13]: https://github.com/jowch/zotsidian/pull/13
-[#14]: https://github.com/jowch/zotsidian/pull/14
-[#16]: https://github.com/jowch/zotsidian/pull/16
-[#17]: https://github.com/jowch/zotsidian/pull/17
-[#18]: https://github.com/jowch/zotsidian/pull/18
-[#19]: https://github.com/jowch/zotsidian/pull/19
-[#20]: https://github.com/jowch/zotsidian/pull/20
-[#21]: https://github.com/jowch/zotsidian/pull/21
-[#22]: https://github.com/jowch/zotsidian/pull/22
-[#23]: https://github.com/jowch/zotsidian/pull/23
+[Unreleased]: https://github.com/jowch/Zite/commits/main
+[#1]: https://github.com/jowch/Zite/pull/1
+[#2]: https://github.com/jowch/Zite/pull/2
+[#4]: https://github.com/jowch/Zite/pull/4
+[#5]: https://github.com/jowch/Zite/pull/5
+[#6]: https://github.com/jowch/Zite/pull/6
+[#7]: https://github.com/jowch/Zite/pull/7
+[#8]: https://github.com/jowch/Zite/pull/8
+[#9]: https://github.com/jowch/Zite/pull/9
+[#10]: https://github.com/jowch/Zite/pull/10
+[#11]: https://github.com/jowch/Zite/pull/11
+[#12]: https://github.com/jowch/Zite/pull/12
+[#13]: https://github.com/jowch/Zite/pull/13
+[#14]: https://github.com/jowch/Zite/pull/14
+[#16]: https://github.com/jowch/Zite/pull/16
+[#17]: https://github.com/jowch/Zite/pull/17
+[#18]: https://github.com/jowch/Zite/pull/18
+[#19]: https://github.com/jowch/Zite/pull/19
+[#20]: https://github.com/jowch/Zite/pull/20
+[#21]: https://github.com/jowch/Zite/pull/21
+[#22]: https://github.com/jowch/Zite/pull/22
+[#23]: https://github.com/jowch/Zite/pull/23
+[#24]: https://github.com/jowch/Zite/pull/24

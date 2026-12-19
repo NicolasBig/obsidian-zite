@@ -22,7 +22,7 @@ export interface CitationGroup {
 /**
  * A citation link. The path names the cited item (the paper), so numbering, the bibliography and
  * exports never need the annotation. An annotation citation adds ?annotation=KEY, which Zotero's
- * zotero://select handler ignores, so the link still opens the paper without Simple Zotero.
+ * zotero://select handler ignores, so the link still opens the paper without Zite.
  */
 const LINK_RE =
   /\[((?:\\[^\n]|[^[\]\\\n])*)\]\((zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})(?:\?annotation=([A-Z0-9]{8}))?)\)/g;
