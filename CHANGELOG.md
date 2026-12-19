@@ -6,7 +6,9 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ## [Unreleased]
 
-Nothing has been released yet. `manifest.json` says 0.1.0, which is the version the first release will carry.
+## [0.1.0] - 2026-12-19
+
+The first release.
 
 ### Added
 
@@ -47,10 +49,10 @@ These matter only if you installed a development build.
 ### Fixed
 
 - A hover card left open when the plugin is disabled or updated now closes. ([#21])
-
 - Titles with Zotero's rich-text formatting, such as *Balanus amphitrite* or α₂, show in the picker in italics, subscript, superscript, bold or small caps instead of as raw `<i>` and `<sub>` tags with gaps around them. Typing matches the visible words only, so `sub` no longer finds every title with a subscript, and inserted link text never contains tags. ([#19])
 
-[Unreleased]: https://github.com/jowch/Zite/commits/main
+[Unreleased]: https://github.com/jowch/Zite/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/jowch/Zite/releases/tag/0.1.0
 [#1]: https://github.com/jowch/Zite/pull/1
 [#2]: https://github.com/jowch/Zite/pull/2
 [#4]: https://github.com/jowch/Zite/pull/4
