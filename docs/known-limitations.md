@@ -17,7 +17,7 @@ The details behind the short list in the [README](../README.md#limitations).
 ## Highlights
 
 - **A PDF that isn't downloaded won't open.** Clicking a highlight citation does nothing if the PDF hasn't been downloaded to this computer yet, because Zotero's `zotero://open-pdf` link doesn't fetch synced files. Open the PDF once in Zotero (right-click the citation → **Show item in Zotero**) and the link works from then on.
-- **Image annotations need Zotero to draw them first.** Zotero's local API doesn't serve annotation pictures, so Zite reads the copy Zotero saves in its cache folder. Zotero writes that copy once it has displayed the PDF's annotations on this computer. Until then the hover says "Image will load after opening the PDF in Zotero."
+- **Image annotations need Zotero to draw them first.** Zotero's local API doesn't serve annotation pictures, so Zite reads the copy Zotero saves in its cache folder. Zotero writes that copy when it draws the annotation on this computer, for example when you create it or open its PDF. Until then the hover says "Image will load after opening the PDF in Zotero."
 - **Highlights in a standalone PDF don't show in the picker.** A PDF with no parent item in Zotero has nothing for the bibliography to list, so its highlights are left out. This happens when Zotero couldn't find the PDF's metadata on import (scanned PDFs, slides, some preprints) or automatic metadata retrieval is off. In Zotero, right-click the PDF and choose **Retrieve Metadata for PDF** or **Create Parent Item…**, and its highlights become citable.
 
 ## Display

@@ -1,7 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 
-// Obsidian's own rules, the ones its community directory review applies.
+// Obsidian's ESLint rules (eslint-plugin-obsidianmd), the plugin its directory review uses.
 // Run from the repo root so manifest.json, package.json and LICENSE are checked too.
 export default defineConfig([
   // Build output, the Node build script and the Node test suite are not plugin code.

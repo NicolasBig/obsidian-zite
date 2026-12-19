@@ -10,8 +10,8 @@ You need Node.js 22.6 or later.
 npm install
 npm run dev       # rebuilds dist/ on change
 npm test          # unit tests
-npm run lint      # Obsidian's own lint rules, as its plugin review applies them
-npm run lint:css  # Obsidian's Stylelint rules for styles.css (stylelint-config-obsidianmd); warnings fail too
+npm run lint      # Obsidian's ESLint rules (eslint-plugin-obsidianmd), the plugin its review uses
+npm run lint:css  # Obsidian's Stylelint config for styles.css (stylelint-config-obsidianmd); warnings fail too
 ```
 
 `.stylelintrc.json` checks browser support against Electron 37 and later, older than Obsidian's own default, because the directory review checks against an older Obsidian (1.11.4). It allows `css-text-indent`: caniuse calls it partial only because of the `hanging` and `each-line` keywords, which `styles.css` doesn't use. The negative `text-indent` gives author-date bibliographies their hanging indent, and the directory review still lists it as a warning.

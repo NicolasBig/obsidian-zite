@@ -37,15 +37,15 @@ Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word 
 ## Features
 
 - **Cite as you type.** Search every Zotero library you have, personal and group, by any words from the title, authors, journal and year, such as `vaswani attention 2017`. Run **Cite** from the command palette, or type `/cite` with the Slash commands core plugin on.
-- **Cite a highlight.** Search the text and comments of your PDF highlights and cite the paper with a link to that highlight. Hovering shows the quote (or the picture, for an image annotation), and clicking opens the PDF in Zotero at that spot.
-- **References and a bibliography** in reading view and live preview: numbered in brackets, parentheses or superscript, or in any citation style's own form, such as Nature, APA or IEEE. Any style from [zotero.org/styles](https://www.zotero.org/styles) works; Zotero installs it the first time it's used.
-- **Copy with citations** into Google Docs or Word. Choose Zotero → Refresh in the document and the citations become live Zotero citations in your document's style.
+- **Cite a highlight.** Search the text and comments of your PDF highlights and cite the paper with a link to that highlight. Hovering shows the quote (or, for an image annotation, the picture once Zotero has drawn it), and clicking opens the PDF in Zotero at that spot.
+- **References and a bibliography** in reading view and live preview: numbered in brackets, parentheses or superscript, or in any citation style's own form, such as Nature, APA or IEEE. Any style from [zotero.org/styles](https://www.zotero.org/styles) should work; Zotero downloads and installs it the first time it's used.
+- **Copy with citations** into Google Docs or Word. Choose Zotero → Refresh in the document and the citations become live Zotero citations in your document's style. Tested on macOS; see [Limitations](#limitations).
 - **Plain Markdown in your notes.** A citation is an ordinary link, such as `[Vaswani, NeurIPS, 2017](zotero://select/library/items/ABCD1234)`. Nothing else is written to the note: no numbers, no frontmatter, no companion files. Without the plugin, the note still reads well and the link still opens Zotero.
 
 ## Requirements
 
 - Obsidian 1.15 or later, on desktop.
-- Zotero 7 or later (tested with Zotero 10), running on the same computer, with its local API turned on (see below).
+- Zotero 7 or later should work (only Zotero 10 has been tested), running on the same computer, with its local API turned on (see below).
 - For Copy with citations: the Zotero Connector in your browser for Google Docs, or Zotero's Word add-in for Word.
 
 ## Install
@@ -92,7 +92,7 @@ Links separated only by spaces form one citation, such as `[1, 2]`. Right-click 
 
 - **Network:** Zite talks only to Zotero's local API at `http://localhost:23119`, on your own computer, to search your libraries and format citations. It sends nothing over the internet and has no telemetry. A bibliography entry's Article link (its DOI or URL) opens in your browser only when you click it. Zotero itself downloads and installs a citation style from zotero.org the first time you use one it doesn't have.
 - **Files outside your vault:** to show image annotations, Zite reads the picture Zotero saved for that annotation in its data directory (`~/Zotero/cache/` by default). Zotero's local API doesn't serve these pictures, so Zite reads Zotero's copy. It reads nothing else there and writes nothing. Turn off **Show image highlights** and it reads no files outside your vault.
-- **macOS clipboard:** on macOS, **Copy with citations** also adds a copy of the note in the form Safari reads. Obsidian can't add that form to the clipboard itself, so Zite runs the system's `osascript` and hands it the data directly; it writes no files. It doesn't touch the clipboard if you've copied something else in the meantime.
+- **macOS clipboard:** on macOS, **Copy with citations** also adds a copy of the note in the form Safari reads. Obsidian can't add that form to the clipboard itself, so Zite runs the system's `osascript` and hands it the data directly; it writes no files. It leaves the clipboard alone if its text has changed since Zite's copy.
 
 ## Limitations
 
