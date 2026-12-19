@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { citationLinkAt, formatNumbers, indexCitations, parseItemUri } from "../src/citations.ts";
+import { citationLinkAt, formatNumbers, indexCitations, lastContentLine, parseItemUri } from "../src/citations.ts";
 
 const A = "[Lee, Nat Commun, 2019](zotero://select/library/items/UJJS8NPL)";
 const B = "[Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD)";
@@ -105,4 +105,12 @@ test("citationLinkAt prefers the link that starts at the offset when two touch",
 test("citationLinkAt ignores links in code", () => {
   const text = "`" + A + "`";
   assert.equal(citationLinkAt(indexCitations(text), 3), null);
+});
+
+test("lastContentLine finds the last line with text", () => {
+  assert.equal(lastContentLine(""), -1);
+  assert.equal(lastContentLine("\n  \n"), -1);
+  assert.equal(lastContentLine("One"), 0);
+  assert.equal(lastContentLine(`Cites ${A}\n\n`), 0);
+  assert.equal(lastContentLine(`Cites ${A}\n\nMore\n \n`), 2);
 });

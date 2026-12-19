@@ -9,6 +9,7 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 ### Fixed
 
 - The **Copy key** button on bibliography entries no longer uses the CSS `all` property, which Obsidian's directory review disallows. It looks the same as before. ([#31])
+- Reading view no longer shows a second **References** list. One could be left behind after updating or reloading Zite, after a change to the citation display, or after editing near the end of a note, and switching from live preview back to reading view could still show "(loading…)". ([#33])
 
 ## [0.1.1] - 2026-12-19
 
@@ -89,3 +90,4 @@ These matter only if you installed a development build.
 [#26]: https://github.com/jowch/Zite/pull/26
 [#30]: https://github.com/jowch/Zite/pull/30
 [#31]: https://github.com/jowch/Zite/pull/31
+[#33]: https://github.com/jowch/Zite/pull/33

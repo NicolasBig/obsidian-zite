@@ -172,3 +172,12 @@ export function formatNumbers(nums: number[]): string {
   }
   return out.join(", ");
 }
+
+/**
+ * The 0-based number of the last line with any text, or -1 for a blank note. Reading view puts
+ * the bibliography in the section that ends there, so when this changes another section holds it.
+ */
+export function lastContentLine(text: string): number {
+  const trimmed = text.trimEnd();
+  return trimmed ? trimmed.split("\n").length - 1 : -1;
+}
