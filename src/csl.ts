@@ -1,6 +1,7 @@
 /** Zotero item types and the pure helpers that need no Obsidian or DOM APIs. */
 import type { ItemRef } from "./citations.ts";
 import type { StyleCitation } from "./display.ts";
+import { plainRichText } from "./richtext.ts";
 
 export interface CslName {
   family?: string;
@@ -69,18 +70,16 @@ export function year(csl: CslItem): string {
 }
 
 function journal(csl: CslItem): string {
-  return (
-    csl.journalAbbreviation ??
-    csl["container-title-short"] ??
-    csl["container-title"] ??
-    ""
-  ).trim();
+  return plainRichText(csl.journalAbbreviation ?? csl["container-title-short"] ?? csl["container-title"] ?? "");
 }
 
-/** "Lee, Nat Immunol, 2019": first author, journal abbreviation, year; empty parts are left out. */
+/**
+ * "Lee, Nat Immunol, 2019": first author, journal abbreviation, year; empty parts are left out.
+ * Never holds markup: Zotero's rich-text tags are stripped from the journal and the title.
+ */
 export function linkText(csl: CslItem): string {
-  const parts = [firstAuthor(csl), journal(csl), year(csl)].filter(Boolean);
-  if (parts.length === 0) return csl.title ?? "Untitled";
+  const parts = [plainRichText(firstAuthor(csl)), journal(csl), year(csl)].filter(Boolean);
+  if (parts.length === 0) return plainRichText(csl.title ?? "") || "Untitled";
   return parts.join(", ");
 }
 

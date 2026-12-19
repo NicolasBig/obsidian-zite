@@ -98,3 +98,7 @@ ol.zotsidian-bibliography-list {
   grid-column: 1;
   text-indent: 0;
 }
+
+.zotsidian-small-caps {
+  font-variant: small-caps;
+}

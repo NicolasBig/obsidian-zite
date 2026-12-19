@@ -1,12 +1,16 @@
 /** In-memory matching for the citation picker. Pure: no Obsidian or DOM APIs, so it runs in tests. */
 import type { ItemRef } from "./citations.ts";
 import { type ZoteroItem, linkText, year } from "./csl.ts";
+import { type Segment, parseRichText, plainRichText } from "./richtext.ts";
 
 export interface PickerEntry {
   ref: ItemRef;
   /** Group name, or null for the personal library */
   libraryName: string | null;
+  /** Title as plain text, without Zotero's rich-text markup: what matching and highlights use */
   title: string;
+  /** The title's formatted parts (italics, sub- and superscripts), whose text joins to title */
+  titleSegments: Segment[];
   /** Authors · journal · year, as shown under the title */
   meta: string;
   /** Text of the citation link the picker inserts */
@@ -34,28 +38,31 @@ export function tokens(query: string): string[] {
 
 export function toEntry(item: ZoteroItem, libraryName: string | null, dateModified = ""): PickerEntry {
   const { csl } = item;
-  const title = csl.title ?? "Untitled";
+  const titleSegments = parseRichText(csl.title ?? "");
+  const title = titleSegments.map((seg) => seg.text).join("") || "Untitled";
+  if (!titleSegments.length) titleSegments.push({ text: title, marks: [] });
   const authors = csl.author ?? [];
   const names = authors
     .slice(0, 3)
     .map((a) => a.family ?? a.literal ?? "")
     .filter(Boolean);
   const more = authors.length > 3 ? " et al." : "";
-  const container = csl["container-title"] ?? "";
+  const container = plainRichText(csl["container-title"] ?? "");
   const meta = [names.join(", ") + more, container, year(csl)].filter(Boolean).join(" · ");
   const people = [...authors, ...(csl.editor ?? [])].map((n) => [n.family, n.given, n.literal].filter(Boolean).join(" "));
   const fields = [
     title,
     ...people,
     container,
-    csl["container-title-short"] ?? "",
-    csl.journalAbbreviation ?? "",
+    plainRichText(csl["container-title-short"] ?? ""),
+    plainRichText(csl.journalAbbreviation ?? ""),
     year(csl),
   ];
   return {
     ref: item.ref,
     libraryName,
     title,
+    titleSegments,
     meta,
     linkText: linkText(csl),
     haystack: ` ${fold(fields.join(" "))} `,

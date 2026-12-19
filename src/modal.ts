@@ -2,7 +2,25 @@ import { App, Editor, Notice, SuggestModal, renderMatches } from "obsidian";
 import { escapeLinkText, itemUri } from "./citations.ts";
 import { ZoteroError } from "./csl.ts";
 import type { LibraryIndex } from "./library.ts";
+import { type Mark, type Segment, highlightRuns } from "./richtext.ts";
 import { type PickerEntry, matchRanges } from "./search.ts";
+
+const MARK_TAG: Record<Mark, keyof HTMLElementTagNameMap> = { i: "em", b: "strong", sub: "sub", sup: "sup", sc: "span" };
+
+/**
+ * Renders a title's formatted parts as DOM nodes (never innerHTML), with the query's matches in
+ * Obsidian's suggestion-highlight style, so a match can run across italic or subscript parts.
+ */
+function renderRichMatches(el: HTMLElement, segments: Segment[], ranges: [number, number][]): void {
+  for (const run of highlightRuns(segments, ranges)) {
+    let parent: HTMLElement = el;
+    for (const mark of run.marks) {
+      parent = parent.createEl(MARK_TAG[mark], mark === "sc" ? { cls: "zotsidian-small-caps" } : {});
+    }
+    if (run.highlight) parent.createSpan({ cls: "suggestion-highlight", text: run.text });
+    else parent.appendText(run.text);
+  }
+}
 
 export class CitationModal extends SuggestModal<PickerEntry> {
   private lastError: string | null = null;
@@ -73,7 +91,8 @@ export class CitationModal extends SuggestModal<PickerEntry> {
   renderSuggestion(entry: PickerEntry, el: HTMLElement): void {
     const query = this.inputEl.value;
     el.addClass("zotsidian-suggestion");
-    renderMatches(el.createDiv({ cls: "zotsidian-suggestion-title" }), entry.title, matchRanges(entry.title, query));
+    const titleEl = el.createDiv({ cls: "zotsidian-suggestion-title" });
+    renderRichMatches(titleEl, entry.titleSegments, matchRanges(entry.title, query));
     renderMatches(el.createDiv({ cls: "zotsidian-suggestion-meta" }), entry.meta, matchRanges(entry.meta, query));
     if (entry.libraryName) el.createDiv({ cls: "zotsidian-suggestion-library", text: entry.libraryName });
   }
