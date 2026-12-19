@@ -128,7 +128,7 @@ async function wiring() {
   const { ItemCache } = await import("../src/cache.ts");
   const { connectCacheToStatus } = await import("../src/status.ts");
   const fetches: { reject: (e: Error) => void; resolve: (m: Map<string, ZoteroItem>) => void }[] = [];
-  const cache = new ItemCache(
+  const cache = new ItemCache<ZoteroItem>(
     { fetch: () => new Promise((resolve, reject) => fetches.push({ resolve, reject })) },
     30,
   );

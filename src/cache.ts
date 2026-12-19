@@ -1,15 +1,18 @@
 import { type ItemRef, itemId } from "./citations.ts";
 import { ZoteroError, type ZoteroItem, isUnavailable } from "./csl.ts";
 
-export interface ItemSource {
-  fetch(refs: ItemRef[]): Promise<Map<string, ZoteroItem>>;
+export interface ItemSource<T = ZoteroItem> {
+  fetch(refs: ItemRef[]): Promise<Map<string, T>>;
 }
 
 export type ItemState = "loaded" | "loading" | "missing" | "failed";
 
-/** Holds fetched Zotero items for the session and notifies listeners when entries change. */
-export class ItemCache {
-  private items = new Map<string, ZoteroItem>();
+/**
+ * Holds fetched Zotero items for the session and notifies listeners when entries change. Items are
+ * papers by default; a second cache holds annotations, which load and fail on their own.
+ */
+export class ItemCache<T = ZoteroItem> {
+  private items = new Map<string, T>();
   /** Items Zotero answered for but did not return */
   private missing = new Set<string>();
   /** Items whose fetch failed, with the error, held until retryFailed() or clear() */
@@ -25,10 +28,10 @@ export class ItemCache {
   private generation = 0;
   version = 0;
 
-  private client: ItemSource;
+  private client: ItemSource<T>;
   private flushDelayMs: number;
 
-  constructor(client: ItemSource, flushDelayMs = 30) {
+  constructor(client: ItemSource<T>, flushDelayMs = 30) {
     this.client = client;
     this.flushDelayMs = flushDelayMs;
   }
@@ -44,7 +47,7 @@ export class ItemCache {
     return () => this.outcomeListeners.delete(listener);
   }
 
-  get(ref: ItemRef): ZoteroItem | undefined {
+  get(ref: ItemRef): T | undefined {
     return this.items.get(itemId(ref));
   }
 
@@ -90,7 +93,7 @@ export class ItemCache {
     const need = refs.filter((r) => !this.items.has(itemId(r)));
     if (!need.length) return;
     const generation = this.generation;
-    let got: Map<string, ZoteroItem>;
+    let got: Map<string, T>;
     try {
       got = await this.client.fetch(need);
     } catch (e) {
@@ -157,7 +160,7 @@ export class ItemCache {
     this.listeners.forEach((l) => l(all));
   }
 
-  private store(refs: ItemRef[], got: Map<string, ZoteroItem>): void {
+  private store(refs: ItemRef[], got: Map<string, T>): void {
     const ids = new Set<string>();
     for (const ref of refs) {
       const id = itemId(ref);
@@ -198,7 +201,7 @@ export class ItemCache {
   /** Fetches and records one library's items; returns the error, or null. */
   private async fetchBatch(batch: ItemRef[]): Promise<unknown> {
     const generation = this.generation;
-    let got: Map<string, ZoteroItem>;
+    let got: Map<string, T>;
     try {
       got = await this.client.fetch(batch);
     } catch (e) {

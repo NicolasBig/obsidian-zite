@@ -3,11 +3,12 @@ import { type ItemRef, itemId } from "./citations.ts";
 import { TimeoutError, withTimeout } from "./timeout.ts";
 import { type CslItem, ZoteroError, type ZoteroItem } from "./csl.ts";
 import type { StyleCitation } from "./display.ts";
+import { type AnnotationData, type AnnotationInfo, toAnnotations } from "./annotations.ts";
 
 interface ApiItem {
   key: string;
   library: { type: "user" | "group"; id: number };
-  data: { itemType: string; parentItem?: string; dateModified?: string };
+  data: AnnotationData & { dateModified?: string };
   csljson?: string | CslItem | CslItem[];
   bib?: string;
   citation?: string;
@@ -217,6 +218,59 @@ export class ZoteroClient {
     return res.map((g) => ({ id: String(g.id), name: g.data.name }));
   }
 
+  /**
+   * Annotations by key, with the item each one's file belongs to. Keys Zotero does not return
+   * (deleted, trashed, or not annotations) are left out.
+   */
+  async annotations(refs: ItemRef[]): Promise<Map<string, AnnotationInfo>> {
+    const out = new Map<string, AnnotationInfo>();
+    for (const [groupId, keys] of byLibrary(refs)) {
+      for (let i = 0; i < keys.length; i += 50) {
+        const chunk = keys.slice(i, i + 50);
+        const api = await this.get(`${this.libraryPath(groupId)}/items`, {
+          itemKey: chunk.join(","),
+          include: "data",
+          limit: String(chunk.length),
+        });
+        for (const a of await this.withParents(groupId, api)) out.set(itemId(a.ref), a);
+      }
+    }
+    return out;
+  }
+
+  /** Annotations whose text or comment contains every word of the query, in one library. */
+  async searchAnnotations(groupId: string | null, query: string, limit: number): Promise<AnnotationInfo[]> {
+    const api = await this.get(`${this.libraryPath(groupId)}/items`, {
+      itemType: "annotation",
+      q: query,
+      // Searches fields, tags, notes and annotation text and comments, but not full text.
+      qmode: "fields",
+      include: "data",
+      limit: String(limit),
+    });
+    return this.withParents(groupId, api);
+  }
+
+  /** An annotation's parentItem is its file; that file's parentItem is the item it belongs to. */
+  private async withParents(groupId: string | null, api: ApiItem[]): Promise<AnnotationInfo[]> {
+    const annotations = api.filter((a) => a.data.itemType === "annotation" && a.data.parentItem);
+    const files = [...new Set(annotations.map((a) => a.data.parentItem!))];
+    const parents = new Map<string, string | null>();
+    for (let i = 0; i < files.length; i += 50) {
+      const chunk = files.slice(i, i + 50);
+      const res = await this.get(`${this.libraryPath(groupId)}/items`, {
+        itemKey: chunk.join(","),
+        // An attachment's key also brings back its annotations (the search includes children), which
+        // would crowd the attachment out of the limit.
+        itemType: "attachment",
+        include: "data",
+        limit: String(chunk.length),
+      });
+      for (const f of res) parents.set(f.key, f.data.parentItem ?? null);
+    }
+    return toAnnotations(groupId, annotations, parents);
+  }
+
   /** Fetches items with CSL-JSON and a formatted entry, batched by library. */
   async fetch(refs: ItemRef[]): Promise<Map<string, ZoteroItem>> {
     const out = new Map<string, ZoteroItem>();
@@ -245,6 +299,16 @@ export class ZoteroClient {
     }
     return out;
   }
+}
+
+function byLibrary(refs: ItemRef[]): Map<string | null, string[]> {
+  const out = new Map<string | null, string[]>();
+  for (const ref of refs) {
+    const keys = out.get(ref.groupId) ?? [];
+    keys.push(ref.key);
+    out.set(ref.groupId, keys);
+  }
+  return out;
 }
 
 function header(res: RequestUrlResponse, name: string): string | undefined {

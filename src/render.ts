@@ -5,11 +5,14 @@ import {
   type CitationGroup,
   type CitationIndex,
   type ItemRef,
+  annotationOpenUri,
   indexCitations,
   itemId,
   itemUri,
+  parseCitationUri,
   parseItemUri,
 } from "./citations.ts";
+import { type AnnotationInfo, annotationRef, annotationSummary, hasImage, linkPage } from "./annotations.ts";
 import { ItemCache, type ItemState } from "./cache.ts";
 import { addCopyKeyItems, copyItemKey } from "./copy.ts";
 import { articleLink } from "./csl.ts";
@@ -49,12 +52,41 @@ function styleCitations(index: CitationIndex, cache: ItemCache): StyleCitation[]
   return index.items.map((r) => cache.get(r)?.citation).filter((c): c is StyleCitation => c !== undefined);
 }
 
+/** What citations of annotations need: the annotation cache and how to show them. */
+export interface AnnotationView {
+  cache: ItemCache<AnnotationInfo>;
+  /** Whether citations show the annotation's page */
+  showPages: () => boolean;
+  /** The image annotation's crop as a data URL, or null if Zotero has not rendered it here */
+  readCrop: (a: AnnotationInfo) => Promise<string | null>;
+}
+
+/** The links of one citation: each cited item, its link text, and the annotation it points into. */
+export interface CitationLinks {
+  refs: ItemRef[];
+  texts: string[];
+  annotations: (string | undefined)[];
+}
+
+const NO_IMAGE = "Image will load after opening the PDF in Zotero.";
+
+const ANNOTATION_STATUS: Record<Exclude<ItemState, "loaded">, string> = {
+  loading: "Loading the highlight from Zotero…",
+  missing: "This highlight is no longer in Zotero.",
+  failed: "Could not load the highlight from Zotero.",
+};
+
 export function renderCitation(
-  group: { refs: ItemRef[]; texts: string[] },
+  group: CitationLinks,
   index: CitationIndex,
   cache: ItemCache,
   format: CitationFormat,
+  annotations: AnnotationView,
 ): HTMLElement {
+  const links = group.refs.map((item, i) => ({ item, annotation: group.annotations[i] }));
+  const annotationRefs = links.map(annotationRef);
+  annotations.cache.request(annotationRefs.filter((r): r is ItemRef => r !== null));
+  const getAnnotation = (ref: ItemRef) => annotations.cache.get(ref);
   const nums = group.refs.map((r) => index.numbers.get(itemId(r)) ?? 0);
   const noteStyle = styleCitations(index, cache);
   const shown = displayCitation(
@@ -63,6 +95,7 @@ export function renderCitation(
     group.refs.map((r) => cache.get(r)?.citation),
     group.texts,
     noteStyle[0],
+    annotations.showPages() ? links.map((l) => linkPage(l, getAnnotation)) : [],
   );
   const el = createSpan({ cls: "zotsidian-cite" });
   // Author-date text can be long, so let it wrap like prose; numbers stay together.
@@ -71,24 +104,171 @@ export function renderCitation(
   else el.setText(shown.text);
   const marker = bibliographyMarker(format, noteStyle);
   const order = group.refs.map((_, i) => i).sort((a, b) => nums[a] - nums[b]);
-  const unique = [
-    ...new Set(order.map((i) => tooltipText(group.refs[i], marker?.(nums[i]) ?? "", cache, group.texts[i]))),
-  ];
-  setTooltip(el, unique.join("\n\n"), { placement: "top" });
-  el.setAttr("aria-label", unique.join("\n\n"));
+  const entryText = (i: number) => tooltipText(group.refs[i], marker?.(nums[i]) ?? "", cache, group.texts[i]);
+  if (annotationRefs.some((r) => r !== null)) {
+    // A card rather than a plain tooltip, since image annotations show their crop.
+    const entries = new Map<string, { text: string; annotations: ItemRef[] }>();
+    for (const i of order) {
+      const text = entryText(i);
+      const entry = entries.get(text) ?? { text, annotations: [] };
+      const ref = annotationRefs[i];
+      if (ref && !entry.annotations.some((r) => r.key === ref.key)) entry.annotations.push(ref);
+      entries.set(text, entry);
+    }
+    // Not aria-label: Obsidian shows that as a tooltip too, on top of the card.
+    el.setAttr("aria-description", [...entries.keys()].join("\n\n"));
+    attachHoverCard(el, () => {
+      const card = createDiv({ cls: "zotsidian-hover-card" });
+      for (const entry of entries.values()) {
+        const block = card.createDiv({ cls: "zotsidian-hover-entry" });
+        block.createDiv({ cls: "zotsidian-hover-reference", text: entry.text });
+        for (const ref of entry.annotations) {
+          renderAnnotation(block, ref, links.find((l) => l.annotation === ref.key)!.item, annotations);
+        }
+      }
+      return card;
+    });
+  } else {
+    const unique = [...new Set(order.map(entryText))];
+    setTooltip(el, unique.join("\n\n"), { placement: "top" });
+    el.setAttr("aria-label", unique.join("\n\n"));
+  }
   el.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    openExternal(itemUri(group.refs[0]));
+    openExternal(citationTarget(links[0], getAnnotation));
   });
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     e.stopPropagation();
     const menu = new Menu();
+    const seen = new Set<string>();
+    let firstHighlight: number | null = null;
+    for (const i of order) {
+      const ref = annotationRefs[i];
+      const a = ref && getAnnotation(ref);
+      if (!a || seen.has(a.ref.key)) continue;
+      seen.add(a.ref.key);
+      firstHighlight ??= i;
+      const summary = annotationSummary(a);
+      const short = summary.length > 60 ? `${summary.slice(0, 57)}…` : summary;
+      menu.addItem((item) =>
+        item
+          .setTitle(`Open in Zotero: ${short}`)
+          .setIcon("file-text")
+          .onClick(() => openExternal(annotationOpenUri(a.ref.groupId, a.attachmentKey, a.ref.key))),
+      );
+    }
+    // Zotero's reader opens only files on this computer; a highlight on a file that isn't downloaded
+    // opens nothing, so offer the item as well.
+    if (firstHighlight !== null) {
+      const ref = group.refs[firstHighlight];
+      menu.addItem((item) =>
+        item.setTitle("Show item in Zotero").setIcon("book-open").onClick(() => openExternal(itemUri(ref))),
+      );
+    }
     addCopyKeyItems(menu, order.map((i) => group.refs[i]), order.map((i) => group.texts[i]));
     menu.showAtMouseEvent(e);
   });
   return el;
+}
+
+/** Where a click goes: the annotation in Zotero's reader once known, else the item in Zotero. */
+function citationTarget(
+  link: { item: ItemRef; annotation?: string },
+  get: (ref: ItemRef) => AnnotationInfo | undefined,
+): string {
+  const ref = annotationRef(link);
+  const a = ref ? get(ref) : undefined;
+  return a ? annotationOpenUri(a.ref.groupId, a.attachmentKey, a.ref.key) : itemUri(link.item);
+}
+
+/** One annotation in the hover card: its quote, comment and page, or its image. */
+function renderAnnotation(parent: HTMLElement, ref: ItemRef, item: ItemRef, view: AnnotationView): void {
+  const box = parent.createDiv({ cls: "zotsidian-hover-annotation" });
+  const a = view.cache.get(ref);
+  if (!a) {
+    const state = view.cache.state(ref);
+    box.createDiv({ cls: "zotsidian-hover-status", text: ANNOTATION_STATUS[state === "loaded" ? "loading" : state] });
+    return;
+  }
+  if (a.parentKey === null) {
+    // The file lookup found nothing: trashed, deleted, or no longer attached to an item.
+    box.createDiv({ cls: "zotsidian-hover-status", text: "This highlight's file is not in Zotero." });
+  } else if (a.parentKey !== item.key) {
+    box.createDiv({
+      cls: "zotsidian-hover-status",
+      text: "This highlight's file now belongs to a different Zotero item.",
+    });
+  }
+  if (hasImage(a)) {
+    const holder = box.createDiv({ cls: "zotsidian-hover-image" });
+    void view.readCrop(a).then((url) => {
+      if (url) holder.createEl("img", { attr: { src: url, alt: a.comment || "Image annotation" } });
+      else holder.createDiv({ cls: "zotsidian-hover-status", text: NO_IMAGE });
+    });
+  }
+  if (a.text) box.createDiv({ cls: "zotsidian-hover-quote", text: `“${a.text}”` });
+  if (a.comment) box.createDiv({ cls: "zotsidian-hover-comment", text: a.comment });
+  if (a.pageLabel) box.createDiv({ cls: "zotsidian-hover-page", text: `Page ${a.pageLabel}` });
+}
+
+/** Shows a card above el while the pointer is over it. */
+function attachHoverCard(el: HTMLElement, build: () => HTMLElement): void {
+  let card: HTMLElement | null = null;
+  let resize: ResizeObserver | null = null;
+  let watch: number | null = null;
+  let doc = el.ownerDocument;
+  // A re-render can replace the citation under the pointer, so it never sees mouseleave; the
+  // document's own events take the card down then, and on scroll or a keypress.
+  const onMove = (e: Event) => {
+    const target = e.target as Node | null;
+    if (!el.isConnected || !target || !el.contains(target)) hide();
+  };
+  const hide = () => {
+    resize?.disconnect();
+    resize = null;
+    if (watch !== null) doc.defaultView?.clearInterval(watch);
+    watch = null;
+    card?.remove();
+    card = null;
+    doc.removeEventListener("mousemove", onMove, true);
+    doc.removeEventListener("wheel", hide, true);
+    doc.removeEventListener("scroll", hide, true);
+    doc.removeEventListener("keydown", hide, true);
+  };
+  /** Above the citation when it fits, else below. Runs again as an image loads and the card grows. */
+  const place = () => {
+    if (!card) return;
+    const rect = el.getBoundingClientRect();
+    const view = doc.documentElement;
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    card.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, view.clientWidth - width - 8))}px`;
+    const top = rect.top - height - 8 >= 8 ? rect.top - height - 8 : rect.bottom + 8;
+    card.style.top = `${Math.max(8, top)}px`;
+  };
+  el.addEventListener("mouseenter", () => {
+    hide();
+    // The note may sit in a pop-out window, with its own document.
+    doc = el.ownerDocument;
+    doc.addEventListener("mousemove", onMove, true);
+    doc.addEventListener("wheel", hide, true);
+    doc.addEventListener("scroll", hide, true);
+    doc.addEventListener("keydown", hide, true);
+    // A re-render or a closed tab can remove the citation while the pointer stays still.
+    watch = doc.defaultView?.setInterval(() => {
+      if (!el.isConnected) hide();
+    }, 250) ?? null;
+    card = build();
+    doc.body.appendChild(card);
+    place();
+    resize = new ResizeObserver(place);
+    resize.observe(card);
+  });
+  el.addEventListener("mouseleave", hide);
+  el.addEventListener("click", hide);
+  el.addEventListener("contextmenu", hide);
 }
 
 export function renderBibliography(
@@ -181,6 +361,7 @@ export function processReadingSection(
   index: CitationIndex,
   cache: ItemCache,
   format: CitationFormat,
+  annotations: AnnotationView,
 ): void {
   const anchors = Array.from(el.querySelectorAll("a")).filter(citationAnchor);
   const done = new Set<HTMLAnchorElement>();
@@ -199,12 +380,19 @@ export function processReadingSection(
       node = node.nextSibling;
     }
     members.forEach((a) => done.add(a));
-    const refs = members.map((a) => parseItemUri(a.getAttr("href") ?? "")!);
+    const parsed = members.map((a) => parseCitationUri(a.getAttr("href") ?? "")!);
+    const refs = parsed.map((p) => p.item);
     // Links the note-level index does not know (such as reference-style links) stay as links.
     if (refs.some((r) => !index.numbers.has(itemId(r)))) continue;
     cache.request(refs);
     first.replaceWith(
-      renderCitation({ refs, texts: members.map((a) => a.textContent ?? "") }, index, cache, format),
+      renderCitation(
+        { refs, texts: members.map((a) => a.textContent ?? ""), annotations: parsed.map((p) => p.annotation) },
+        index,
+        cache,
+        format,
+        annotations,
+      ),
     );
     for (const a of members.slice(1)) a.remove();
     for (const n of between) n.parentNode?.removeChild(n);
@@ -221,6 +409,7 @@ class CitationWidget extends WidgetType {
     private index: CitationIndex,
     private cache: ItemCache,
     private format: CitationFormat,
+    private annotations: AnnotationView,
     private key: string,
   ) {
     super();
@@ -230,10 +419,15 @@ class CitationWidget extends WidgetType {
   }
   toDOM(): HTMLElement {
     return renderCitation(
-      { refs: this.group.links.map((l) => l.item), texts: this.group.links.map((l) => l.text) },
+      {
+        refs: this.group.links.map((l) => l.item),
+        texts: this.group.links.map((l) => l.text),
+        annotations: this.group.links.map((l) => l.annotation),
+      },
       this.index,
       this.cache,
       this.format,
+      this.annotations,
     );
   }
 }
@@ -261,7 +455,12 @@ interface LiveState {
   decorations: DecorationSet;
 }
 
-export function livePreviewExtension(cache: ItemCache, heading: () => string, format: () => CitationFormat) {
+export function livePreviewExtension(
+  cache: ItemCache,
+  heading: () => string,
+  format: () => CitationFormat,
+  annotations: AnnotationView,
+) {
   const decorate = (state: EditorState, index: CitationIndex | null): DecorationSet => {
     if (!index || !index.items.length) return Decoration.none;
     cache.request(index.items);
@@ -272,11 +471,12 @@ export function livePreviewExtension(cache: ItemCache, heading: () => string, fo
     for (const group of index.groups) {
       const touched = sel.some((r) => r.from <= group.to && r.to >= group.from);
       if (touched) continue;
-      const key = `${group.links.map((l) => `${itemId(l.item)}|${l.text}`).join(";")}#${order}#${cache.version}#${fmt}`;
+      const links = group.links.map((l) => `${itemId(l.item)}|${l.annotation ?? ""}|${l.text}`).join(";");
+      const key = `${links}#${order}#${cache.version}#${annotations.cache.version}#${annotations.showPages()}#${fmt}`;
       builder.add(
         group.from,
         group.to,
-        Decoration.replace({ widget: new CitationWidget(group, index, cache, fmt, key) }),
+        Decoration.replace({ widget: new CitationWidget(group, index, cache, fmt, annotations, key) }),
       );
     }
     const end = state.doc.length;

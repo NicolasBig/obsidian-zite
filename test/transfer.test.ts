@@ -149,3 +149,30 @@ test("wordField leaves no -- inside the conditional comments", () => {
   assert.equal(comments.length, 2);
   for (const c of comments) assert.ok(!c.slice(4, -3).includes("--"), c);
 });
+
+test("highlights cite their item, with the page as a locator when given", () => {
+  const H1 = "[Lee, Nat Commun, 2019](zotero://select/library/items/AAAAAAAA?annotation=HHHHHHH1)";
+  const H2 = "[Lee, Nat Commun, 2019](zotero://select/library/items/AAAAAAAA?annotation=HHHHHHH2)";
+  const text = `One ${H1} ${H2}. Two ${A} ${H1}. Three ${H1} ${B}.`;
+  const pages: Record<string, string> = { HHHHHHH1: "3", HHHHHHH2: "7" };
+  const entries = (field: string) =>
+    decode(field).citationItems.map((c: { id: string; locator?: string; label?: string; uris: string[] }) => [
+      c.id,
+      c.locator,
+      c.label,
+      c.uris[0],
+    ]);
+  const uri = "http://zotero.org/users/42/items/AAAAAAAA";
+  // Without pages, an item cites once per citation, and always as the item, never the annotation.
+  const plain = tokenizeCitations(text, indexCitations(text), lookup);
+  assert.deepEqual(entries(plain.fields[0]), [["AAAAAAAA", undefined, undefined, uri]]);
+  assert.equal(plain.labels[0], "(Lee, Nat Commun, 2019)");
+  const withPages = tokenizeCitations(text, indexCitations(text), lookup, (l) => (l.annotation ? pages[l.annotation] : undefined));
+  assert.deepEqual(entries(withPages.fields[0]), [["AAAAAAAA", "3, 7", "page", uri]]);
+  // A plain citation beside a highlight of the same item: just the page.
+  assert.deepEqual(entries(withPages.fields[1]), [["AAAAAAAA", "3", "page", uri]]);
+  assert.deepEqual(entries(withPages.fields[2]).map((e: string[]) => [e[0], e[1]]), [
+    ["AAAAAAAA", "3"],
+    ["BBBBBBBB", undefined],
+  ]);
+});

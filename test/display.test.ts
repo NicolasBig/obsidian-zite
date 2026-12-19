@@ -85,3 +85,22 @@ test("bibliography markers follow the display, and author styles are unnumbered"
   assert.equal(bibliographyMarker("style", [{ text: "Lee, Title, 1.", superscript: false, note: true }])?.(2), "2.");
   assert.equal(bibliographyMarker("style", [plain("(Lee, 2019)")]), null);
 });
+
+test("pages from highlights join each number, and author-date citations take them inside", () => {
+  assert.deepEqual(displayCitation("brackets", [1], [], [], undefined, ["12"]), { text: "[1, p. 12]", superscript: false });
+  // Two highlights of item 1 and a plain citation of item 2.
+  assert.deepEqual(displayCitation("brackets", [1, 1, 2], [], [], undefined, ["3", "7", undefined]), {
+    text: "[1, pp. 3, 7; 2]",
+    superscript: false,
+  });
+  // A plain citation beside a highlight of the same item adds nothing.
+  assert.deepEqual(displayCitation("parentheses", [1, 1], [], [], undefined, [undefined, "5"]), { text: "(1, p. 5)", superscript: false });
+  assert.deepEqual(displayCitation("superscript", [1, 2], [], [], undefined, ["5", undefined]), { text: "1, p. 5; 2", superscript: true });
+  assert.deepEqual(
+    displayCitation("style", [1, 2], [plain("(Lee et al., 2019)"), plain("(Kim, 2020)")], [], undefined, ["12", undefined]),
+    { text: "(Kim, 2020; Lee et al., 2019, p. 12)", superscript: false },
+  );
+  assert.deepEqual(displayCitation("style", [2], [plain("[1]")], [], undefined, ["xii"]), { text: "[2, p. xii]", superscript: false });
+  // No pages: unchanged.
+  assert.deepEqual(displayCitation("brackets", [1, 2, 3], [], [], undefined, [undefined, undefined, undefined]), { text: "[1–3]", superscript: false });
+});

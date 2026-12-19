@@ -20,11 +20,13 @@ Two at once [Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD) [Lande, Na
 - The link text is "first author, journal abbreviation, year".
 - Items in a group library use `zotero://select/groups/<group id>/items/<key>`.
 - Links separated only by spaces form one citation.
+- A citation of a Zotero highlight (or another annotation) adds `?annotation=<key>` to the item's link, as in `[Lee, Nat Commun, 2019](zotero://select/library/items/UJJS8NPL?annotation=8XKM2Q4T)`. The link still names the item, so it numbers, appears in the bibliography and exports like any citation of that item, and without the plugin Zotero still opens the item.
 - Nothing else is written to the note: no numbers, no frontmatter, no companion files. The note stays readable without the plugin.
 
 ## Commands
 
 - **Cite (insert citation)**: search all your Zotero libraries as you type, by any mix of words from the title, authors, journal and year (such as `lee macrophage 2019`), and insert a citation link at the cursor. With Obsidian's Slash commands core plugin on, type `/cite` in a note to run it. Zotsidian loads your libraries once in the background and picks up changes each time the picker opens.
+- **Cite highlight (insert citation of a Zotero annotation)**: search the text and comments of your PDF highlights, notes and image annotations, and cite the item a highlight belongs to, pointing at the highlight. In the Cite picker, press Tab to switch between items and highlights. Zotero runs this search, so results appear a moment after you stop typing. In Zotero 10 it also matches the item's authors and title, so `lee macrophage` finds highlights on Lee's papers that mention macrophages. Annotations on a file that isn't attached to an item can't be cited.
 - **Copy with citations**: copies the note so it pastes anywhere in a Google Doc (Chrome or Safari) or a Word document (macOS), new or existing, with live Zotero citations. Then choose Zotero → Refresh to format and number the citations. The copy carries no bibliography; add one with Zotero → Add/Edit Bibliography if the document doesn't have one. If Zotero is slow and the copy misses the moment the browser allows it, a notice with a **Copy** button appears; click it to finish.
   - In Google Docs, headings, bold, italics, code, links, lists and quotes come through as Docs formatting, and the Zotero Connector links each citation as you paste. This writes Google Docs' own clipboard format, which Google doesn't document and could change. If it stops working, use one of the two commands below. On macOS, the copy for Safari is added through the system's `osascript`.
   - In Word, each citation arrives as a Zotero field showing its link text until you refresh. In a document that doesn't use Zotero yet, Refresh first asks for a citation style. Needs Zotero's Word add-in.
@@ -49,6 +51,13 @@ The plugin settings hold:
 - **Include bibliography in export** (on by default; applies to the transfer-format copy and export): turn it off to export only the citations. Zotero → Refresh then adds no bibliography, and you can add one later in Google Docs with Zotero → Add/Edit Bibliography.
 
 Changing the display needs no new requests to Zotero. Copying and exporting to Google Docs always use the citation style, since Zotero formats the citations there.
+
+Citations of highlights look like any other citation. Hovering shows the reference and, under it, the highlighted text, its comment and page, or for an image annotation the image itself. Clicking opens the PDF in Zotero at the highlight, and right-clicking lists each highlight in the citation, plus **Show item in Zotero**. Zotero can only open a PDF that is on this computer, so for a file that isn't downloaded the click does nothing; use Show item in Zotero instead. If the highlight is deleted, the citation still cites its item. Zotero saves an image annotation's picture in its cache folder once it has shown it on this computer; until then the hover says "Image will load after opening the PDF in Zotero."
+
+Two more settings, under **Zotero highlights**:
+
+- **Page numbers from highlights** (off by default): citations of a highlight show its page, such as `[1, p. 12]` or `(Lee et al., 2019, p. 12)`, and Copy with citations and the Google Docs export pass the page to Zotero, which formats it in the document's citation style. The page is the one printed on the PDF page, so it can read `xii` or `e1234`. In the note, Zotsidian adds the page to Zotero's citation itself, always as `p.` or `pp.`, so a style such as Chicago author-date, which writes `(Lee 2019, 12)`, reads differently in the note than in the document; in Docs and Word, Zotero formats it in the style. If a highlight's page can't be found when you copy or export (the highlight was deleted, or Zotero couldn't be reached), the notice says how many citations went out without their page.
+- **Zotero data directory** (default `~/Zotero`): where image annotations are read from. Change it if Zotero's Settings → Advanced → Files and Folders shows another folder.
 
 The first time you click a citation, Obsidian asks whether to open `zotero://` links. Tick "Always open zotero:// links" to stop the question.
 

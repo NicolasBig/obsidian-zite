@@ -1,4 +1,5 @@
 /** Every top-level item of every Zotero library, held in memory so the picker can match as you type. */
+import type { ItemRef } from "./citations.ts";
 import { ZoteroError } from "./csl.ts";
 import { type PickerEntry, search, toEntry } from "./search.ts";
 import type { LibraryItem } from "./zotero.ts";
@@ -56,6 +57,17 @@ export class LibraryIndex {
   search(query: string, limit?: number): PickerEntry[] {
     this.flat ??= [...this.libraries.values()].flatMap((lib) => [...lib.entries.values()]);
     return search(this.flat, query, limit);
+  }
+
+  /** The libraries read so far by group ID, null for the personal library; at least the personal one. */
+  libraryIds(): (string | null)[] {
+    const ids = [...this.libraries.keys()].map((id) => id || null);
+    return ids.length ? ids : [null];
+  }
+
+  /** The picker entry for a top-level item, if the index holds it. */
+  entry(ref: ItemRef): PickerEntry | undefined {
+    return this.libraries.get(ref.groupId ?? "")?.entries.get(ref.key);
   }
 
   get size(): number {

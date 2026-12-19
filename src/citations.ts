@@ -6,6 +6,8 @@ export interface ItemRef {
 
 export interface CitationLink {
   item: ItemRef;
+  /** Key of the Zotero annotation (a PDF highlight or image) the link points into, if any */
+  annotation?: string;
   text: string;
   from: number;
   to: number;
@@ -17,13 +19,25 @@ export interface CitationGroup {
   to: number;
 }
 
+/**
+ * A citation link. The path names the cited item (the paper), so numbering, the bibliography and
+ * exports never need the annotation. An annotation citation adds ?annotation=KEY, which Zotero's
+ * zotero://select handler ignores, so the link still opens the paper without Zotsidian.
+ */
 const LINK_RE =
-  /\[((?:\\[^\n]|[^\[\]\\\n])*)\]\((zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8}))\)/g;
+  /\[((?:\\[^\n]|[^\[\]\\\n])*)\]\((zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})(?:\?annotation=([A-Z0-9]{8}))?)\)/g;
 
-export function itemUri(item: ItemRef): string {
-  return item.groupId
+export function itemUri(item: ItemRef, annotation?: string): string {
+  const base = item.groupId
     ? `zotero://select/groups/${item.groupId}/items/${item.key}`
     : `zotero://select/library/items/${item.key}`;
+  return annotation ? `${base}?annotation=${annotation}` : base;
+}
+
+/** Opens the annotation's file in Zotero's reader, scrolled to the annotation. */
+export function annotationOpenUri(groupId: string | null, attachmentKey: string, annotation: string): string {
+  const library = groupId ? `groups/${groupId}` : "library";
+  return `zotero://open-pdf/${library}/items/${attachmentKey}?annotation=${annotation}`;
 }
 
 export function itemId(item: ItemRef): string {
@@ -31,8 +45,15 @@ export function itemId(item: ItemRef): string {
 }
 
 export function parseItemUri(uri: string): ItemRef | null {
-  const m = /^zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})$/.exec(uri);
-  return m ? { groupId: m[1] ?? null, key: m[2] } : null;
+  return parseCitationUri(uri)?.item ?? null;
+}
+
+/** The cited item and, for an annotation citation, the annotation key. */
+export function parseCitationUri(uri: string): { item: ItemRef; annotation?: string } | null {
+  const m = /^zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})(?:\?annotation=([A-Z0-9]{8}))?$/.exec(uri);
+  if (!m) return null;
+  const item = { groupId: m[1] ?? null, key: m[2] };
+  return m[3] ? { item, annotation: m[3] } : { item };
 }
 
 export function unescapeLinkText(text: string): string {
@@ -49,6 +70,7 @@ export function findCitationLinks(text: string): CitationLink[] {
     const linkText = unescapeLinkText(m[1]);
     links.push({
       item: { groupId: m[3] ?? null, key: m[4] },
+      ...(m[5] ? { annotation: m[5] } : {}),
       text: linkText,
       from: m.index!,
       to: m.index! + m[0].length,

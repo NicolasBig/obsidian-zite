@@ -125,7 +125,7 @@ export class ZoteroStatus {
  *   retry per backoff step, never a loop.
  * Returns a function that disconnects everything.
  */
-export function connectCacheToStatus(cache: ItemCache, status: ZoteroStatus, options: StatusOptions = {}): () => void {
+export function connectCacheToStatus<T>(cache: ItemCache<T>, status: ZoteroStatus, options: StatusOptions = {}): () => void {
   const minDelayMs = options.minDelayMs ?? 5000;
   const maxDelayMs = options.maxDelayMs ?? 5 * 60 * 1000;
   let delayMs = minDelayMs;

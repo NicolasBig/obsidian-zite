@@ -99,6 +99,54 @@ ol.zotsidian-bibliography-list {
   text-indent: 0;
 }
 
+/* Hover card for citations of Zotero annotations: the reference, then each highlight or image. */
+.zotsidian-hover-card {
+  position: fixed;
+  z-index: var(--layer-tooltip);
+  max-width: min(420px, 90vw);
+  max-height: 60vh;
+  overflow: hidden;
+  padding: 8px 10px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+  pointer-events: none;
+}
+
+.zotsidian-hover-entry + .zotsidian-hover-entry {
+  margin-top: 8px;
+}
+
+.zotsidian-hover-annotation {
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--background-modifier-border);
+}
+
+/* Long quotes end in an ellipsis rather than running off the card's bottom edge. */
+.zotsidian-hover-quote {
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+
+.zotsidian-hover-comment,
+.zotsidian-hover-page,
+.zotsidian-hover-status {
+  color: var(--text-muted);
+}
+
+.zotsidian-hover-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 30vh;
+  margin: 2px 0;
+
 .zotsidian-small-caps {
   font-variant: small-caps;
 }

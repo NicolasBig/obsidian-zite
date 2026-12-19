@@ -2,7 +2,7 @@
  * Zotero's transfer-document format, which the Zotero Google Docs integration turns into live
  * citations on Zotero → Refresh. Pure functions, so they can be tested without Obsidian.
  */
-import { type CitationIndex, type ItemRef } from "./citations.ts";
+import { type CitationIndex, type CitationLink, type ItemRef, itemId } from "./citations.ts";
 import { type ZoteroItem } from "./csl.ts";
 
 const DOCS_URL = "https://www.zotero.org/google-docs/?";
@@ -18,15 +18,20 @@ function randomId(): string {
   return s;
 }
 
-/** Zotero's field code for a citation: "ITEM CSL_CITATION " plus CSL citation JSON. */
-export function citationCode(items: ZoteroItem[], citationId = randomId()): string {
+/**
+ * Zotero's field code for a citation: "ITEM CSL_CITATION " plus CSL citation JSON. Each entry names
+ * the cited item, never an annotation: Zotero treats annotations in a citation as a note to insert.
+ * locators[i], when given, is a page for items[i], which Zotero formats in the document's style.
+ */
+export function citationCode(items: ZoteroItem[], citationId = randomId(), locators: (string | undefined)[] = []): string {
   const json = {
     citationID: citationId,
     properties: { formattedCitation: "", plainCitation: "", noteIndex: 0 },
-    citationItems: items.map((item) => ({
+    citationItems: items.map((item, i) => ({
       id: item.ref.key,
       uris: [`http://zotero.org/${item.libraryPath}/items/${item.ref.key}`],
       itemData: item.csl,
+      ...(locators[i] ? { locator: locators[i], label: "page" } : {}),
     })),
     schema: "https://github.com/citation-style-language/schema/raw/master/csl-citation.json",
   };
@@ -73,11 +78,16 @@ export interface Tokenized {
 
 export const TOKEN_RE = /ZOTSIDIANCITE(\d+)X/g;
 
-/** Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped. */
+/**
+ * Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped.
+ * getPage gives a link's page, from its annotation, when page numbers are on. Within a citation each
+ * item is cited once, with its pages joined ("3, 7"), as the note shows it.
+ */
 export function tokenizeCitations(
   text: string,
   index: CitationIndex,
   getItem: (ref: ItemRef) => ZoteroItem | undefined,
+  getPage: (link: CitationLink) => string | undefined = () => undefined,
 ): Tokenized {
   const missing: string[] = [];
   const fields: string[] = [];
@@ -86,16 +96,26 @@ export function tokenizeCitations(
   let md = text;
   for (let i = index.groups.length - 1; i >= 0; i--) {
     const group = index.groups[i];
-    const items: ZoteroItem[] = [];
+    // Item id → the item and its pages, in order of first appearance.
+    const cited = new Map<string, { item: ZoteroItem; pages: (string | undefined)[] }>();
     for (const link of group.links) {
       const item = getItem(link.item);
-      if (item) items.push(item);
-      else missing.unshift(link.text);
+      if (!item) {
+        missing.unshift(link.text);
+        continue;
+      }
+      const entry = cited.get(itemId(link.item)) ?? { item, pages: [] };
+      const page = getPage(link);
+      if (!entry.pages.includes(page)) entry.pages.push(page);
+      cited.set(itemId(link.item), entry);
     }
-    const code = items.length ? citationCode(items) : "";
+    const items = [...cited.values()].map((c) => c.item);
+    // Zotero's styles print "pp." for a locator with a comma.
+    const locators = [...cited.values()].map((c) => c.pages.filter(Boolean).join(", ") || undefined);
+    const code = items.length ? citationCode(items, undefined, locators) : "";
     codes[i] = code;
     fields[i] = code ? `<a href="${DOCS_URL}">${escapeHtml(code)}</a>` : "";
-    labels[i] = `(${group.links.filter((l) => getItem(l.item)).map((l) => l.text).join("; ")})`;
+    labels[i] = `(${[...new Set(group.links.filter((l) => getItem(l.item)).map((l) => l.text))].join("; ")})`;
     const token = items.length ? `ZOTSIDIANCITE${i}X` : "";
     // A citation with nothing left to cite also drops the space before it.
     const from = items.length ? group.from : group.from - /[ \t]*$/.exec(md.slice(0, group.from))![0].length;

@@ -13,6 +13,8 @@ import {
 import type { EditorView } from "@codemirror/view";
 import { type CitationIndex, citationLinkAt, indexCitations, itemId } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
+import type { AnnotationInfo } from "./annotations.ts";
+import { readCrop, zoteroDataDir } from "./images.ts";
 import { copyItemKey } from "./copy.ts";
 import { CITATION_FORMATS, type CitationFormat, isCitationFormat } from "./display.ts";
 import { DOCS_ORIGIN, WEBKIT_CUSTOM_TYPE, addMacPasteboardType, encodeWebKitCustomData } from "./webkitclip.ts";
@@ -21,7 +23,13 @@ import { SLICE_MIME } from "./docsclip.ts";
 import { type DocsClipResult, EXPORT_CLASS, type ExportOptions, buildDocsClip, buildTransferDocument, exportToGoogleDocs } from "./export.ts";
 import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
-import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
+import {
+  type AnnotationView,
+  livePreviewExtension,
+  processReadingSection,
+  refreshCitations,
+  renderBibliography,
+} from "./render.ts";
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
 
@@ -31,6 +39,10 @@ interface ZotsidianSettings {
   citationFormat: CitationFormat;
   /** Whether Export to Google Docs adds the bibliography */
   exportBibliography: boolean;
+  /** Whether citations of annotations show and export the annotation's page */
+  annotationPages: boolean;
+  /** Zotero's data directory, where it keeps image-annotation crops; empty for ~/Zotero */
+  zoteroDataDir: string;
 }
 
 const DEFAULT_SETTINGS: ZotsidianSettings = {
@@ -38,12 +50,17 @@ const DEFAULT_SETTINGS: ZotsidianSettings = {
   bibliographyHeading: "References",
   citationFormat: "brackets",
   exportBibliography: true,
+  annotationPages: false,
+  zoteroDataDir: "",
 };
 
 export default class ZotsidianPlugin extends Plugin {
   settings: ZotsidianSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
+  /** Annotations cited in notes: their text, page and file, loaded apart from the items they cite */
+  annotations!: ItemCache<AnnotationInfo>;
+  private annotationView!: AnnotationView;
   status!: ZoteroStatus;
   private statusEl!: HTMLElement;
   library!: LibraryIndex;
@@ -58,6 +75,12 @@ export default class ZotsidianPlugin extends Plugin {
     this.client = new ZoteroClient(() => this.settings.style);
     this.status = new ZoteroStatus(() => this.client.ping());
     this.cache = new ItemCache(this.client);
+    this.annotations = new ItemCache<AnnotationInfo>({ fetch: (refs) => this.client.annotations(refs) });
+    this.annotationView = {
+      cache: this.annotations,
+      showPages: () => this.settings.annotationPages,
+      readCrop: (a) => readCrop(zoteroDataDir(this.settings.zoteroDataDir), a),
+    };
     this.library = new LibraryIndex(this.client);
     // Load the picker's index in the background so the first search is instant.
     this.app.workspace.onLayoutReady(() => void this.library.refresh().catch(() => {}));
@@ -67,16 +90,24 @@ export default class ZotsidianPlugin extends Plugin {
         this.cache,
         () => this.settings.bibliographyHeading,
         () => this.settings.citationFormat,
+        this.annotationView,
       ),
     );
     this.registerMarkdownPostProcessor((el, ctx) => this.postProcess(el, ctx));
     this.register(this.cache.onUpdate((ids) => this.refreshViews(ids)));
+    this.register(this.annotations.onUpdate((ids) => this.refreshViews(ids)));
     this.setUpStatus();
 
     this.addCommand({
       id: "insert-citation",
       name: "Cite (insert citation)",
-      editorCallback: (editor) => new CitationModal(this.app, this.library, editor).open(),
+      editorCallback: (editor) => new CitationModal(this.app, this.library, this.client, editor, "items").open(),
+    });
+    this.addCommand({
+      id: "insert-annotation-citation",
+      name: "Cite highlight (insert citation of a Zotero annotation)",
+      editorCallback: (editor) =>
+        new CitationModal(this.app, this.library, this.client, editor, "annotations").open(),
     });
     this.addCommand({
       id: "copy-google-docs",
@@ -123,6 +154,7 @@ export default class ZotsidianPlugin extends Plugin {
       name: "Reload citations from Zotero",
       callback: () => {
         this.cache.clear();
+        this.annotations.clear();
         this.library.reload().catch(() => {});
       },
     });
@@ -133,6 +165,7 @@ export default class ZotsidianPlugin extends Plugin {
   onunload(): void {
     this.status.destroy();
     this.cache.destroy();
+    this.annotations.destroy();
     this.library.destroy();
     if (this.rerenderTimer !== null) window.clearTimeout(this.rerenderTimer);
   }
@@ -147,6 +180,7 @@ export default class ZotsidianPlugin extends Plugin {
       if (!(await this.checkZotero()) && this.status.message) new Notice(this.status.message, 8000);
     });
     this.register(connectCacheToStatus(this.cache, this.status));
+    this.register(connectCacheToStatus(this.annotations, this.status));
     this.register(this.status.onChange(() => this.updateStatusBar()));
     this.registerDomEvent(window, "focus", () => void this.checkZotero());
     this.registerEvent(this.app.workspace.on("file-open", () => void this.checkZotero()));
@@ -156,7 +190,10 @@ export default class ZotsidianPlugin extends Plugin {
   /** Pings Zotero now and, if it is usable, retries failed items (see ItemCache.retryFailed). */
   private async checkZotero(): Promise<boolean> {
     const ok = await this.status.check();
-    if (ok) this.cache.retryFailed();
+    if (ok) {
+      this.cache.retryFailed();
+      this.annotations.retryFailed();
+    }
     // Zotero came up after Obsidian: load the picker's index now rather than on the first search.
     if (ok && !this.library.ready) this.library.refresh().catch(() => {});
     return ok;
@@ -189,7 +226,7 @@ export default class ZotsidianPlugin extends Plugin {
     const previous = this.readingOrder.get(sourcePath);
     this.readingOrder.set(sourcePath, order);
     if (previous !== undefined && previous !== order) this.scheduleReadingRerender();
-    if (hasCitations) processReadingSection(el, index, this.cache, this.settings.citationFormat);
+    if (hasCitations) processReadingSection(el, index, this.cache, this.settings.citationFormat, this.annotationView);
 
     if (index.items.length && isLastSection(info)) {
       this.cache.request(index.items);
@@ -217,7 +254,8 @@ export default class ZotsidianPlugin extends Plugin {
       if (!(view instanceof MarkdownView)) return;
       const text = view.getViewData();
       if (!text.includes("zotero://select/")) return;
-      if (keys && !keys.some((k) => text.includes(`/items/${k}`))) return;
+      // Keys of cited items, or of annotations cited by ?annotation=KEY.
+      if (keys && !keys.some((k) => text.includes(`/items/${k}`) || text.includes(`annotation=${k}`))) return;
       fn(view);
     });
   }
@@ -238,6 +276,7 @@ export default class ZotsidianPlugin extends Plugin {
         `Saved ${result.path}. Upload it to Google Drive, open it with Google Docs, ` +
         `then choose Zotero → Refresh.`;
       if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
+      msg += withoutPageNote(result.withoutPage);
       new Notice(msg, 15000);
       const showInFolder = (this.app as unknown as { showInFolder?: (p: string) => void }).showInFolder;
       showInFolder?.call(this.app, result.path);
@@ -249,6 +288,7 @@ export default class ZotsidianPlugin extends Plugin {
 
   private exportOptions(): ExportOptions {
     return {
+      annotations: this.settings.annotationPages ? this.annotations : null,
       styleId: this.settings.style,
       includeBibliography: this.settings.exportBibliography,
       bibliographyHeading: this.settings.bibliographyHeading,
@@ -267,6 +307,7 @@ export default class ZotsidianPlugin extends Plugin {
         `Copied. Paste it into a new, empty Google Doc, then choose Zotero → Refresh. ` +
         `To use it in another Doc, copy the converted text from there; Zotero keeps the citations live.`;
       if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
+      msg += withoutPageNote(result.withoutPage);
       new Notice(msg, 15000);
     } catch (e) {
       notice.hide();
@@ -277,7 +318,7 @@ export default class ZotsidianPlugin extends Plugin {
   private async copyDocsClip(file: TFile): Promise<void> {
     let result: DocsClipResult;
     try {
-      result = await buildDocsClip(this.app, file, this.cache);
+      result = await buildDocsClip(this.app, file, this.cache, this.settings.annotationPages ? this.annotations : null);
     } catch (e) {
       new Notice(`Copy failed: ${e instanceof Error ? e.message : String(e)}`, 10000);
       return;
@@ -294,6 +335,7 @@ export default class ZotsidianPlugin extends Plugin {
       `Copied. Paste it anywhere in a Google Doc or Word document, ` +
       `then choose Zotero → Refresh to format and number the citations.`;
     if (result.missing.length) msg += `\n\nNot found in Zotero, left out: ${result.missing.join("; ")}`;
+    msg += withoutPageNote(result.withoutPage);
     // Chromium's copy is invisible to Safari, so on macOS add the entry Safari reads. The
     // clipboard is rewritten while that runs, so say "Copied" only once it's done.
     const addForSafari = async (): Promise<boolean> => {
@@ -353,6 +395,8 @@ export default class ZotsidianPlugin extends Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
     if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
     if (typeof this.settings.exportBibliography !== "boolean") this.settings.exportBibliography = DEFAULT_SETTINGS.exportBibliography;
+    if (typeof this.settings.annotationPages !== "boolean") this.settings.annotationPages = DEFAULT_SETTINGS.annotationPages;
+    if (typeof this.settings.zoteroDataDir !== "string") this.settings.zoteroDataDir = DEFAULT_SETTINGS.zoteroDataDir;
   }
 
   async setCitationFormat(format: CitationFormat): Promise<void> {
@@ -375,6 +419,14 @@ export default class ZotsidianPlugin extends Plugin {
     await this.saveData(this.settings);
     this.cache.refresh();
   }
+}
+
+/** Says how many citations of highlights went out without their page, if any. */
+function withoutPageNote(n: number): string {
+  if (!n) return "";
+  return n === 1
+    ? "\n\n1 citation of a highlight went out without its page (highlight not found in Zotero, or it has no page)."
+    : `\n\n${n} citations of highlights went out without their page (highlight not found in Zotero, or it has no page).`;
 }
 
 function isLastSection(info: { text: string; lineEnd: number }): boolean {
@@ -492,6 +544,34 @@ class ZotsidianSettingTab extends PluginSettingTab {
           this.plugin.settings.exportBibliography = value;
           await this.plugin.saveData(this.plugin.settings);
         }),
+      );
+
+    new Setting(containerEl).setName("Zotero highlights").setHeading();
+
+    new Setting(containerEl)
+      .setName("Page numbers from highlights")
+      .setDesc(
+        "Citations of a highlight show its page, such as [1, p. 12], and Copy with citations and the export pass the page to Zotero, which formats it in your citation style.",
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.annotationPages).onChange(async (value) => {
+          this.plugin.settings.annotationPages = value;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.cache.refresh();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Zotero data directory")
+      .setDesc("Where Zotero keeps its data (Zotero → Settings → Advanced → Files and Folders). Image highlights are read from its cache folder. Leave empty for ~/Zotero.")
+      .addText((text) =>
+        text
+          .setPlaceholder("~/Zotero")
+          .setValue(this.plugin.settings.zoteroDataDir)
+          .onChange(async (value) => {
+            this.plugin.settings.zoteroDataDir = value.trim();
+            await this.plugin.saveData(this.plugin.settings);
+          }),
       );
   }
 

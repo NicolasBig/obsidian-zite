@@ -26,6 +26,8 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 - A "Zotero offline" status bar indicator, shown only while Zotero can't be reached. The plugin checks again in the background with a growing delay, and when Zotero comes back it reloads only the citations that failed. ([#6])
 - Requests that Zotero doesn't answer, which can happen just after it starts, time out and are retried, so citations come back on their own after a Zotero restart. ([#7])
 - **Reload citations from Zotero** command. ([#1])
+- Citations of Zotero highlights and other annotations. **Cite highlight**, or Tab in the Cite picker, searches the text and comments of your annotations. The citation cites the annotation's item, so numbering, the bibliography and exports treat it like any other citation of that item. Hovering shows the highlighted text, its comment and page, or the image for an image annotation; clicking opens the PDF in Zotero at the highlight. ([#20])
+- **Page numbers from highlights** setting (off by default): citations of highlights show the page in the note and pass it to Zotero in Copy with citations and the Google Docs export. ([#20])
 
 ### Changed
 
@@ -35,6 +37,7 @@ These matter only if you installed a development build.
 - The transfer-format commands are renamed **Copy for a new Google Doc (Zotero transfer format)** and **Export to Google Docs (file for a new Doc)**, and the copy's command ID changed, so re-assign any hotkey you gave it. ([#14])
 - **Insert citation** is renamed **Cite (insert citation)**, so typing `/cite` finds it when Obsidian's Slash commands core plugin is on. Its command ID is unchanged, so hotkeys keep working. ([#17])
 - **Copy for Google Docs** is now **Copy with citations**. Its command ID is unchanged, so hotkeys keep working. ([#18])
+- Copy with citations and the exports cite an item once per citation, even when the citation links it twice, as two highlights of the same paper do. Before, Zotero received the item twice. ([#20])
 - The build writes a complete plugin folder to `dist/`. Copy or link that folder, not the repository root. ([#5])
 
 ### Fixed
@@ -59,3 +62,4 @@ These matter only if you installed a development build.
 [#17]: https://github.com/jowch/zotsidian/pull/17
 [#18]: https://github.com/jowch/zotsidian/pull/18
 [#19]: https://github.com/jowch/zotsidian/pull/19
+[#20]: https://github.com/jowch/zotsidian/pull/20

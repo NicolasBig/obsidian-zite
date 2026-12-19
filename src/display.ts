@@ -1,4 +1,5 @@
 /** How in-text citations and bibliography numbers look. Pure helpers with no Obsidian or DOM APIs. */
+import { pagesText } from "./annotations.ts";
 import { formatNumbers } from "./citations.ts";
 
 /**
@@ -61,6 +62,13 @@ function namedNumber(c: StyleCitation): { before: string; after: string } | null
   return { before: m[1], after: m[2] };
 }
 
+/** "(Lee et al., 2019)" with "p. 12" becomes "(Lee et al., 2019, p. 12)". */
+function addPages(text: string, pages: string): string {
+  if (!pages) return text;
+  const close = WRAPPERS.find(([, c]) => text.endsWith(c))?.[1];
+  return close ? `${text.slice(0, -close.length)}, ${pages}${close}` : `${text}, ${pages}`;
+}
+
 const WRAPPERS = [
   ["(", ")"],
   ["[", "]"],
@@ -87,7 +95,8 @@ export function joinStyleCitations(texts: string[]): string {
  * citations from Zotero (undefined until loaded, or if the item failed to load) and texts their link
  * texts. noteStyle is any citation Zotero has returned for the note, which tells the style's kind
  * before this group's items arrive; it must be the same sample bibliographyMarker sees, so the
- * citations and the bibliography agree on whether entries are numbered.
+ * citations and the bibliography agree on whether entries are numbered. pages holds each link's
+ * page label, from an annotation, when page numbers are shown.
  */
 export function displayCitation(
   format: CitationFormat,
@@ -95,14 +104,23 @@ export function displayCitation(
   styled: (StyleCitation | undefined)[],
   texts: string[] = [],
   noteStyle?: StyleCitation,
+  pages: (string | undefined)[] = [],
 ): CitationDisplay {
-  const numbers = formatNumbers(nums);
+  const pagesFor = (n: number) => pagesText(nums.map((m, i) => (m === n ? pages[i] : undefined)));
+  const withPages = (text: string, n: number) => {
+    const pg = pagesFor(n);
+    return pg ? `${text}, ${pg}` : text;
+  };
+  // With pages, each number keeps its own: "1, p. 3; 2". Without, runs collapse: "1–3".
+  const numbers = pages.some(Boolean)
+    ? [...new Set(nums)].sort((a, b) => a - b).map((n) => withPages(String(n), n)).join("; ")
+    : formatNumbers(nums);
   if (format === "style") {
     const sample = noteStyle ?? styled.find((c) => c !== undefined);
     if (sample) {
       const numeric = numericWrapper(sample);
       if (numeric) {
-        const nums = numeric.superscript ? numbers.replace(/, /g, ",") : numbers;
+        const nums = numeric.superscript && !pages.some(Boolean) ? numbers.replace(/, /g, ",") : numbers;
         return { text: numeric.prefix + nums + numeric.suffix, superscript: numeric.superscript };
       }
       if (namedNumber(sample)) {
@@ -111,7 +129,7 @@ export function displayCitation(
           text: nums
             .map((n, i) => {
               const own = styled[i] && namedNumber(styled[i]!);
-              return own ? `${own.before}${n}${own.after}` : `${texts[i] ?? ""} [${n}]`.trim();
+              return own ? `${own.before}${withPages(String(n), n)}${own.after}` : `${texts[i] ?? ""} [${withPages(String(n), n)}]`.trim();
             })
             .filter((t, i, all) => all.indexOf(t) === i)
             .join("; "),
@@ -126,7 +144,7 @@ export function displayCitation(
         if (seen.has(n)) return;
         seen.add(n);
         const text = styled[i]?.text ?? texts[i] ?? String(n);
-        parts.push(styled[i] || !wrap ? text : `${wrap[0]}${text}${wrap[1]}`);
+        parts.push(addPages(styled[i] || !wrap ? text : `${wrap[0]}${text}${wrap[1]}`, pagesFor(n)));
       });
       // Author-date styles (APA, Chicago, Harvard) order a citation's works alphabetically.
       parts.sort((a, b) => a.localeCompare(b));
@@ -138,7 +156,7 @@ export function displayCitation(
     case "parentheses":
       return { text: `(${numbers})`, superscript: false };
     case "superscript":
-      return { text: numbers.replace(/, /g, ","), superscript: true };
+      return { text: pages.some(Boolean) ? numbers : numbers.replace(/, /g, ","), superscript: true };
     default:
       return { text: `[${numbers}]`, superscript: false };
   }
