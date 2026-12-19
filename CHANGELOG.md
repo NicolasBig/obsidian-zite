@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to Zotsidian are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Each pull request that changes what users see or do adds a line under **Unreleased**, written for users rather than as a commit summary.
+
+## [Unreleased]
+
+Nothing has been released yet. `manifest.json` says 0.1.0, which is the version the first release will carry.
+
+### Added
+
+- **Insert citation** command: search your personal and group Zotero libraries and insert a citation as a readable Markdown link, such as `[Lee, Nat Commun, 2019](zotero://select/library/items/UJJS8NPL)`. Nothing else is written to the note. ([#1])
+- The picker searches an in-memory index of your libraries, loaded once in the background and refreshed each time the picker opens, so results appear as you type. Words match in any order across title, authors, journal and year. ([#4])
+- By default, citations render as numbers in reading view and live preview, numbered by first appearance, with the formatted reference on hover and a link that selects the item in Zotero. Adjacent links form one citation, such as `[1, 2]`, and runs of three or more collapse to a range, such as `[1–3]`. ([#1])
+- A bibliography at the bottom of each note, under a heading you can set (References by default), rendered only, never written to the file. ([#1])
+- Bibliography entries link to the **Article** (its DOI, or its web URL when it has no DOI) and to the item in **Zotero**. Hovering the Article link shows the full DOI or URL. ([#8])
+- **Citation display** setting: brackets `[1]`, parentheses `(1)`, superscript ¹, or the citation style's own in-text form, including author-date styles such as `(Lee et al., 2019)`. Author-date styles get an unnumbered bibliography, sorted alphabetically. ([#10])
+- **Citation style** setting: a list of common styles, or **Custom…** for any style ID from zotero.org/styles. The default is Nature. ([#1], [#10])
+- **Export to Google Docs** command: writes `<note> (Google Docs).html`, in Zotero's transfer format, next to the note. Upload it to Google Drive, open it in Google Docs and choose Zotero → Refresh to get live Zotero citations and a bibliography. ([#1])
+- **Copy for Google Docs (Zotero transfer)** command: puts the same transfer document on the clipboard, to paste into a new, empty Google Doc. ([#13])
+- **Include bibliography in export** setting (on by default), to export only the citations. ([#12])
+- **Copy Zotero item key** command and right-click menu item, to cite the same item in a Google Doc or Word file that already uses Zotero by pasting the key into Zotero → Add/Edit Citation. ([#9])
+- A **Copy key** button on each bibliography entry. ([#11])
+- A "Zotero offline" status bar indicator, shown only while Zotero can't be reached. The plugin checks again in the background with a growing delay, and when Zotero comes back it reloads only the citations that failed. ([#6])
+- Requests that Zotero doesn't answer, which can happen just after it starts, time out and are retried, so citations come back on their own after a Zotero restart. ([#7])
+- **Reload citations from Zotero** command. ([#1])
+
+### Changed
+
+These matter only if you installed a development build.
+
+- The plugin is now called Zotsidian (formerly Obstero), with plugin ID `zotsidian`. Move it to `.obsidian/plugins/zotsidian/`. Settings from the old folder don't carry over unless you copy `data.json` across. ([#2])
+- The build writes a complete plugin folder to `dist/`. Copy or link that folder, not the repository root. ([#5])
+
+[Unreleased]: https://github.com/jowch/zotsidian/commits/main
+[#1]: https://github.com/jowch/zotsidian/pull/1
+[#2]: https://github.com/jowch/zotsidian/pull/2
+[#4]: https://github.com/jowch/zotsidian/pull/4
+[#5]: https://github.com/jowch/zotsidian/pull/5
+[#6]: https://github.com/jowch/zotsidian/pull/6
+[#7]: https://github.com/jowch/zotsidian/pull/7
+[#8]: https://github.com/jowch/zotsidian/pull/8
+[#9]: https://github.com/jowch/zotsidian/pull/9
+[#10]: https://github.com/jowch/zotsidian/pull/10
+[#11]: https://github.com/jowch/zotsidian/pull/11
+[#12]: https://github.com/jowch/zotsidian/pull/12
+[#13]: https://github.com/jowch/zotsidian/pull/13

@@ -56,3 +56,5 @@ npm install
 npm run dev     # rebuilds dist/ on change
 npm test        # citation parsing tests
 ```
+
+Each pull request that changes what users see or do adds a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md), written for users.
