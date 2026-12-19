@@ -25,7 +25,7 @@ export class ZoteroStatus {
   private minDelayMs: number;
   private maxDelayMs: number;
   private delayMs: number;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
   private inFlight: Promise<boolean> | null = null;
   /** Set by destroy(), so a ping still under way cannot start the backoff again */
   private destroyed = false;
@@ -71,7 +71,7 @@ export class ZoteroStatus {
   /** A request reached Zotero, so it is up. */
   reportSuccess(): void {
     if (this.destroyed) return;
-    if (this.timer !== null) clearTimeout(this.timer);
+    if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.message = null;
     this.set("online");
@@ -93,14 +93,14 @@ export class ZoteroStatus {
 
   destroy(): void {
     this.destroyed = true;
-    if (this.timer !== null) clearTimeout(this.timer);
+    if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.listeners.clear();
   }
 
   private scheduleRetry(): void {
     if (this.timer !== null) return;
-    this.timer = setTimeout(() => {
+    this.timer = window.setTimeout(() => {
       this.timer = null;
       void this.check();
     }, this.delayMs);
@@ -129,14 +129,14 @@ export function connectCacheToStatus<T>(cache: ItemCache<T>, status: ZoteroStatu
   const minDelayMs = options.minDelayMs ?? 5000;
   const maxDelayMs = options.maxDelayMs ?? 5 * 60 * 1000;
   let delayMs = minDelayMs;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: number | null = null;
   let disposed = false;
   /** Items the last backoff retry sent, until their answer arrives */
   let retrying: ItemRef[] = [];
 
   const retryLater = () => {
     if (disposed || timer !== null) return;
-    timer = setTimeout(() => {
+    timer = window.setTimeout(() => {
       timer = null;
       // Only what Zotero did not answer; refused items keep their one retry for a real recovery.
       retrying = cache.retryFailed(true);
@@ -163,7 +163,7 @@ export function connectCacheToStatus<T>(cache: ItemCache<T>, status: ZoteroStatu
   });
   return () => {
     disposed = true;
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) window.clearTimeout(timer);
     offOutcome();
     offChange();
   };

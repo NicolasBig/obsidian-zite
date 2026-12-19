@@ -97,9 +97,9 @@ export function renderCitation(
     noteStyle[0],
     annotations.showPages() ? links.map((l) => linkPage(l, getAnnotation)) : [],
   );
-  const el = createSpan({ cls: "zotsidian-cite" });
+  const el = createSpan({ cls: "simple-zotero-cite" });
   // Author-date text can be long, so let it wrap like prose; numbers stay together.
-  if (/\p{L}/u.test(shown.text)) el.addClass("zotsidian-cite-text");
+  if (/\p{L}/u.test(shown.text)) el.addClass("simple-zotero-cite-text");
   if (shown.superscript) el.createEl("sup", { text: shown.text });
   else el.setText(shown.text);
   const marker = bibliographyMarker(format, noteStyle);
@@ -118,10 +118,10 @@ export function renderCitation(
     // Not aria-label: Obsidian shows that as a tooltip too, on top of the card.
     el.setAttr("aria-description", [...entries.keys()].join("\n\n"));
     attachHoverCard(el, () => {
-      const card = createDiv({ cls: "zotsidian-hover-card" });
+      const card = createDiv({ cls: "simple-zotero-hover-card" });
       for (const entry of entries.values()) {
-        const block = card.createDiv({ cls: "zotsidian-hover-entry" });
-        block.createDiv({ cls: "zotsidian-hover-reference", text: entry.text });
+        const block = card.createDiv({ cls: "simple-zotero-hover-entry" });
+        block.createDiv({ cls: "simple-zotero-hover-reference", text: entry.text });
         for (const ref of entry.annotations) {
           renderAnnotation(block, ref, links.find((l) => l.annotation === ref.key)!.item, annotations);
         }
@@ -185,32 +185,40 @@ function citationTarget(
 
 /** One annotation in the hover card: its quote, comment and page, or its image. */
 function renderAnnotation(parent: HTMLElement, ref: ItemRef, item: ItemRef, view: AnnotationView): void {
-  const box = parent.createDiv({ cls: "zotsidian-hover-annotation" });
+  const box = parent.createDiv({ cls: "simple-zotero-hover-annotation" });
   const a = view.cache.get(ref);
   if (!a) {
     const state = view.cache.state(ref);
-    box.createDiv({ cls: "zotsidian-hover-status", text: ANNOTATION_STATUS[state === "loaded" ? "loading" : state] });
+    box.createDiv({ cls: "simple-zotero-hover-status", text: ANNOTATION_STATUS[state === "loaded" ? "loading" : state] });
     return;
   }
   if (a.parentKey === null) {
     // The file lookup found nothing: trashed, deleted, or no longer attached to an item.
-    box.createDiv({ cls: "zotsidian-hover-status", text: "This highlight's file is not in Zotero." });
+    box.createDiv({ cls: "simple-zotero-hover-status", text: "This highlight's file is not in Zotero." });
   } else if (a.parentKey !== item.key) {
     box.createDiv({
-      cls: "zotsidian-hover-status",
+      cls: "simple-zotero-hover-status",
       text: "This highlight's file now belongs to a different Zotero item.",
     });
   }
   if (hasImage(a)) {
-    const holder = box.createDiv({ cls: "zotsidian-hover-image" });
+    const holder = box.createDiv({ cls: "simple-zotero-hover-image" });
     void view.readCrop(a).then((url) => {
       if (url) holder.createEl("img", { attr: { src: url, alt: a.comment || "Image annotation" } });
-      else holder.createDiv({ cls: "zotsidian-hover-status", text: NO_IMAGE });
+      else holder.createDiv({ cls: "simple-zotero-hover-status", text: NO_IMAGE });
     });
   }
-  if (a.text) box.createDiv({ cls: "zotsidian-hover-quote", text: `“${a.text}”` });
-  if (a.comment) box.createDiv({ cls: "zotsidian-hover-comment", text: a.comment });
-  if (a.pageLabel) box.createDiv({ cls: "zotsidian-hover-page", text: `Page ${a.pageLabel}` });
+  if (a.text) box.createDiv({ cls: "simple-zotero-hover-quote", text: `“${a.text}”` });
+  if (a.comment) box.createDiv({ cls: "simple-zotero-hover-comment", text: a.comment });
+  if (a.pageLabel) box.createDiv({ cls: "simple-zotero-hover-page", text: `Page ${a.pageLabel}` });
+}
+
+/** Hide functions of the hover cards showing now, so the plugin can close them when it unloads. */
+const openCards = new Set<() => void>();
+
+/** Closes any hover card left open, and its document listeners and timer. */
+export function closeHoverCards(): void {
+  for (const hide of [...openCards]) hide();
 }
 
 /** Shows a card above el while the pointer is over it. */
@@ -226,6 +234,7 @@ function attachHoverCard(el: HTMLElement, build: () => HTMLElement): void {
     if (!el.isConnected || !target || !el.contains(target)) hide();
   };
   const hide = () => {
+    openCards.delete(hide);
     resize?.disconnect();
     resize = null;
     if (watch !== null) doc.defaultView?.clearInterval(watch);
@@ -262,6 +271,7 @@ function attachHoverCard(el: HTMLElement, build: () => HTMLElement): void {
     }, 250) ?? null;
     card = build();
     doc.body.appendChild(card);
+    openCards.add(hide);
     place();
     resize = new ResizeObserver(place);
     resize.observe(card);
@@ -277,13 +287,13 @@ export function renderBibliography(
   heading: string,
   format: CitationFormat,
 ): HTMLElement {
-  const root = createDiv({ cls: "zotsidian-bibliography" });
-  root.createDiv({ cls: "zotsidian-bibliography-heading", text: heading });
+  const root = createDiv({ cls: "simple-zotero-bibliography" });
+  root.createDiv({ cls: "simple-zotero-bibliography-heading", text: heading });
   const errors = new Set(index.items.map((r) => cache.error(r)).filter((e): e is string => e !== undefined));
-  errors.forEach((text) => root.createDiv({ cls: "zotsidian-bibliography-error", text }));
+  errors.forEach((text) => root.createDiv({ cls: "simple-zotero-bibliography-error", text }));
   const fallback = fallbackTexts(index);
   const marker = bibliographyMarker(format, styleCitations(index, cache));
-  const list = root.createEl("ol", { cls: "zotsidian-bibliography-list" });
+  const list = root.createEl("ol", { cls: "simple-zotero-bibliography-list" });
   // A style that cites by author or note lists entries without numbers, alphabetically.
   let entries = index.items.map((ref, i) => ({ ref, n: i + 1 }));
   if (!marker) {
@@ -294,13 +304,13 @@ export function renderBibliography(
     const keyed = entries.map((e) => ({ ...e, text: sortText(e.ref) }));
     keyed.sort((a, b) => a.text.localeCompare(b.text));
     entries = keyed;
-    list.addClass("zotsidian-bibliography-unnumbered");
+    list.addClass("simple-zotero-bibliography-unnumbered");
   }
   entries.forEach(({ ref, n }) => {
-    const li = list.createEl("li", { cls: "zotsidian-bibliography-entry" });
+    const li = list.createEl("li", { cls: "simple-zotero-bibliography-entry" });
     if (marker) {
       // Only on the number, so the entry's text and links keep their usual menu.
-      const number = li.createSpan({ cls: "zotsidian-bibliography-number", text: marker(n) });
+      const number = li.createSpan({ cls: "simple-zotero-bibliography-number", text: marker(n) });
       number.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -309,24 +319,24 @@ export function renderBibliography(
         menu.showAtMouseEvent(e);
       });
     }
-    const body = li.createSpan({ cls: "zotsidian-bibliography-text" });
+    const body = li.createSpan({ cls: "simple-zotero-bibliography-text" });
     const item = cache.get(ref);
     if (item?.bibHtml) {
       body.appendChild(sanitizeHTMLToDom(item.bibHtml));
     } else {
       body.setText(fallback.get(itemId(ref)) ?? ref.key);
-      body.createSpan({ cls: "zotsidian-bibliography-status", text: STATUS[cache.state(ref)] });
+      body.createSpan({ cls: "simple-zotero-bibliography-status", text: STATUS[cache.state(ref)] });
     }
-    const links = li.createSpan({ cls: "zotsidian-bibliography-links" });
+    const links = li.createSpan({ cls: "simple-zotero-bibliography-links" });
     const article = item ? articleLink(item.csl) : null;
     if (article) {
       links.createEl("a", { text: "Article", href: article.href, title: article.title, cls: "external-link" });
     }
-    links.createEl("a", { text: "Zotero", href: itemUri(ref), cls: "external-link zotsidian-zotero-link" });
+    links.createEl("a", { text: "Zotero", href: itemUri(ref), cls: "external-link simple-zotero-zotero-link" });
     // A button, not a link, so the click handler below that opens hrefs leaves it alone.
     const copy = links.createEl("button", {
       text: "Copy key",
-      cls: "zotsidian-copy-key",
+      cls: "simple-zotero-copy-key",
       attr: { type: "button", "aria-label": `Copy Zotero item key ${ref.key}` },
     });
     copy.addEventListener("click", (e) => {
@@ -348,7 +358,9 @@ export function renderBibliography(
 // ---------- Reading view ----------
 
 function citationAnchor(node: Node | null): node is HTMLAnchorElement {
-  return node instanceof HTMLAnchorElement && parseItemUri(node.getAttr("href") ?? "") !== null;
+  // instanceOf, not instanceof: before Obsidian 1.16 (minAppVersion is 1.5), instanceof fails on a
+  // node from a pop-out window. The typings mark instanceOf deprecated since 1.16; that warning stays.
+  return !!node?.instanceOf(HTMLAnchorElement) && parseItemUri(node.getAttr("href") ?? "") !== null;
 }
 
 function blankText(node: Node | null): boolean {

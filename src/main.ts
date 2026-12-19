@@ -25,6 +25,7 @@ import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
 import {
   type AnnotationView,
+  closeHoverCards,
   livePreviewExtension,
   processReadingSection,
   refreshCitations,
@@ -33,7 +34,7 @@ import {
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
 
-interface ZotsidianSettings {
+interface SimpleZoteroSettings {
   style: string;
   bibliographyHeading: string;
   citationFormat: CitationFormat;
@@ -45,7 +46,7 @@ interface ZotsidianSettings {
   zoteroDataDir: string;
 }
 
-const DEFAULT_SETTINGS: ZotsidianSettings = {
+const DEFAULT_SETTINGS: SimpleZoteroSettings = {
   style: "nature",
   bibliographyHeading: "References",
   citationFormat: "brackets",
@@ -54,8 +55,8 @@ const DEFAULT_SETTINGS: ZotsidianSettings = {
   zoteroDataDir: "",
 };
 
-export default class ZotsidianPlugin extends Plugin {
-  settings: ZotsidianSettings = DEFAULT_SETTINGS;
+export default class SimpleZoteroPlugin extends Plugin {
+  settings: SimpleZoteroSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
   /** Annotations cited in notes: their text, page and file, loaded apart from the items they cite */
@@ -159,10 +160,11 @@ export default class ZotsidianPlugin extends Plugin {
       },
     });
 
-    this.addSettingTab(new ZotsidianSettingTab(this.app, this));
+    this.addSettingTab(new SimpleZoteroSettingTab(this.app, this));
   }
 
   onunload(): void {
+    closeHoverCards();
     this.status.destroy();
     this.cache.destroy();
     this.annotations.destroy();
@@ -173,7 +175,7 @@ export default class ZotsidianPlugin extends Plugin {
   /** A status-bar item that appears only while Zotero is offline, and pings on focus or note open. */
   private setUpStatus(): void {
     this.statusEl = this.addStatusBarItem();
-    this.statusEl.addClass("zotsidian-status", "mod-clickable");
+    this.statusEl.addClass("simple-zotero-status", "mod-clickable");
     this.statusEl.setText("Zotero offline");
     this.updateStatusBar();
     this.registerDomEvent(this.statusEl, "click", async () => {
@@ -329,7 +331,7 @@ export default class ZotsidianPlugin extends Plugin {
     }
     // Google Docs reads the slice; Word reads the HTML, whose citations are Word fields.
     // Docs' soft line break is a vertical tab; other apps get a plain newline.
-    const plain = result.text.replace(/\u000b/g, "\n");
+    const plain = result.text.replace(/\v/g, "\n");
     const data = { "text/plain": plain, "text/html": result.html, [SLICE_MIME]: result.slice };
     let msg =
       `Copied. Paste it anywhere in a Google Doc or Word document, ` +
@@ -348,7 +350,7 @@ export default class ZotsidianPlugin extends Plugin {
       try {
         return await addMacPasteboardType(WEBKIT_CUSTOM_TYPE, bytes, plain);
       } catch (err) {
-        console.warn("Zotsidian: couldn't add Safari's clipboard data", err);
+        console.warn("Simple Zotero: couldn't add Safari's clipboard data", err);
         return false;
       }
     };
@@ -392,7 +394,8 @@ export default class ZotsidianPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const saved = (await this.loadData()) as Partial<SimpleZoteroSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
     if (!isCitationFormat(this.settings.citationFormat)) this.settings.citationFormat = DEFAULT_SETTINGS.citationFormat;
     if (typeof this.settings.exportBibliography !== "boolean") this.settings.exportBibliography = DEFAULT_SETTINGS.exportBibliography;
     if (typeof this.settings.annotationPages !== "boolean") this.settings.annotationPages = DEFAULT_SETTINGS.annotationPages;
@@ -458,7 +461,7 @@ const COMMON_STYLES: Record<string, string> = {
 };
 const CUSTOM_STYLE = "custom";
 
-class ZotsidianSettingTab extends PluginSettingTab {
+class SimpleZoteroSettingTab extends PluginSettingTab {
   private styleTimer: number | null = null;
   private commitStyle: (() => void) | null = null;
   /** Show the style ID field: the user picked "Custom…", or the saved style is not in the list */
@@ -466,7 +469,7 @@ class ZotsidianSettingTab extends PluginSettingTab {
 
   constructor(
     app: App,
-    private plugin: ZotsidianPlugin,
+    private plugin: SimpleZoteroPlugin,
   ) {
     super(app, plugin);
   }

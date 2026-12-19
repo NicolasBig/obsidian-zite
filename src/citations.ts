@@ -22,10 +22,10 @@ export interface CitationGroup {
 /**
  * A citation link. The path names the cited item (the paper), so numbering, the bibliography and
  * exports never need the annotation. An annotation citation adds ?annotation=KEY, which Zotero's
- * zotero://select handler ignores, so the link still opens the paper without Zotsidian.
+ * zotero://select handler ignores, so the link still opens the paper without Simple Zotero.
  */
 const LINK_RE =
-  /\[((?:\\[^\n]|[^\[\]\\\n])*)\]\((zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})(?:\?annotation=([A-Z0-9]{8}))?)\)/g;
+  /\[((?:\\[^\n]|[^[\]\\\n])*)\]\((zotero:\/\/select\/(?:library|groups\/(\d+))\/items\/([A-Z0-9]{8})(?:\?annotation=([A-Z0-9]{8}))?)\)/g;
 
 export function itemUri(item: ItemRef, annotation?: string): string {
   const base = item.groupId
@@ -57,11 +57,11 @@ export function parseCitationUri(uri: string): { item: ItemRef; annotation?: str
 }
 
 export function unescapeLinkText(text: string): string {
-  return text.replace(/\\([\[\]\\])/g, "$1");
+  return text.replace(/\\([[\]\\])/g, "$1");
 }
 
 export function escapeLinkText(text: string): string {
-  return text.replace(/([\[\]\\])/g, "\\$1");
+  return text.replace(/([[\]\\])/g, "\\$1");
 }
 
 export function findCitationLinks(text: string): CitationLink[] {
@@ -72,8 +72,8 @@ export function findCitationLinks(text: string): CitationLink[] {
       item: { groupId: m[3] ?? null, key: m[4] },
       ...(m[5] ? { annotation: m[5] } : {}),
       text: linkText,
-      from: m.index!,
-      to: m.index! + m[0].length,
+      from: m.index,
+      to: m.index + m[0].length,
     });
   }
   return links;
@@ -107,11 +107,11 @@ export function excludedRanges(text: string): [number, number][] {
   // CommonMark lets the closing fence be indented 0–3 spaces, whatever the opening indent was.
   // An unclosed fence runs to the end of the note; `$` would end it at the next line under the m flag.
   const fence = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n {0,3}\1[`~]*[ \t]*(?=\n|$)|(?![\s\S]))/gm;
-  for (const m of text.matchAll(fence)) if (!inside(m.index!)) ranges.push([m.index!, m.index! + m[0].length]);
+  for (const m of text.matchAll(fence)) if (!inside(m.index)) ranges.push([m.index, m.index + m[0].length]);
   const other = /(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)|%%[\s\S]*?(?:%%|$)|<!--[\s\S]*?(?:-->|$)/g;
   // Inline code cannot cross a blank line, so a lone backtick stays literal.
   for (const m of text.matchAll(other)) {
-    if (!inside(m.index!)) ranges.push([m.index!, m.index! + m[0].length]);
+    if (!inside(m.index)) ranges.push([m.index, m.index + m[0].length]);
   }
   return ranges;
 }

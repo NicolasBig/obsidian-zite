@@ -9,8 +9,8 @@ type ClipboardItemCtor = new (items: Record<string, Blob>) => ClipboardItem;
 export async function writeHtml(
   html: string,
   text: string,
-  clipboard: Pick<Clipboard, "write"> | undefined = globalThis.navigator?.clipboard,
-  Item: ClipboardItemCtor | undefined = globalThis.ClipboardItem,
+  clipboard: Pick<Clipboard, "write"> | undefined = window.navigator?.clipboard,
+  Item: ClipboardItemCtor | undefined = window.ClipboardItem,
 ): Promise<void> {
   if (!clipboard?.write || !Item) throw new Error("This device can't copy formatted text.");
   await clipboard.write([
@@ -34,7 +34,7 @@ export class CopyRefusedError extends Error {
   }
 }
 
-export function copyTypes(data: Record<string, string>, doc: Document = document): void {
+export function copyTypes(data: Record<string, string>, doc: Document = activeDocument): void {
   let written = false;
   const onCopy = (e: ClipboardEvent) => {
     if (!e.clipboardData) return;
@@ -44,6 +44,9 @@ export function copyTypes(data: Record<string, string>, doc: Document = document
   };
   doc.addEventListener("copy", onCopy, true);
   try {
+    // A copy event is the only way to put custom types (Google Docs' slice) on the clipboard
+    // synchronously, inside the click or keypress that allows it. execCommand is deprecated but has
+    // no replacement for this, so its lint warning stays.
     doc.execCommand("copy");
   } finally {
     doc.removeEventListener("copy", onCopy, true);

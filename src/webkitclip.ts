@@ -21,6 +21,12 @@ import { join } from "path";
 export const WEBKIT_CUSTOM_TYPE = "com.apple.WebKit.custom-pasteboard-data";
 export const DOCS_ORIGIN = "https://docs.google.com";
 
+/** Every character fits in one byte (U+0000 to U+00FF). */
+function isLatin1(s: string): boolean {
+  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0xff) return false;
+  return true;
+}
+
 export function encodeWebKitCustomData(origin: string, data: [string, string | null][]): Uint8Array {
   const parts: number[] = [];
   const u32 = (n: number) => parts.push(n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff);
@@ -31,7 +37,7 @@ export function encodeWebKitCustomData(origin: string, data: [string, string | n
   const str = (s: string | null) => {
     if (s === null) return u32(0xffffffff);
     u32(s.length);
-    const latin1 = !/[^\u0000-\u00ff]/.test(s);
+    const latin1 = isLatin1(s);
     parts.push(latin1 ? 1 : 0);
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);
@@ -77,7 +83,7 @@ function run(argv) {
  * false if it couldn't.
  */
 export async function addMacPasteboardType(type: string, bytes: Uint8Array, text: string): Promise<boolean> {
-  const dir = await mkdtemp(join(tmpdir(), "zotsidian-"));
+  const dir = await mkdtemp(join(tmpdir(), "simple-zotero-"));
   const file = join(dir, "clip.bin");
   const textFile = join(dir, "text.txt");
   try {

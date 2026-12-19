@@ -120,7 +120,7 @@ test("image crops are read from Zotero's cache folder, per library", async () =>
   assert.equal(zoteroDataDir("~/Data/Zotero "), join(homedir(), "Data/Zotero"));
   assert.equal(zoteroDataDir("/Volumes/x/Zotero"), "/Volumes/x/Zotero");
 
-  const dir = mkdtempSync(join(tmpdir(), "zotsidian-"));
+  const dir = mkdtempSync(join(tmpdir(), "simple-zotero-"));
   mkdirSync(join(dir, "cache", "groups", "7"), { recursive: true });
   writeFileSync(join(dir, "cache", "groups", "7", "ANNOT001.png"), Buffer.from([1, 2, 3]));
   const image = annotation({ type: "image", ref: { groupId: "7", key: "ANNOT001" } });

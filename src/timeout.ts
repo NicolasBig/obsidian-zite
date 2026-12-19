@@ -7,15 +7,15 @@ export class TimeoutError extends Error {}
  */
 export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new TimeoutError(`No answer after ${ms / 1000} s`)), ms);
+    const timer = window.setTimeout(() => reject(new TimeoutError(`No answer after ${ms / 1000} s`)), ms);
     work.then(
       (value) => {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         resolve(value);
       },
       (e: unknown) => {
-        clearTimeout(timer);
-        reject(e);
+        window.clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
       },
     );
   });

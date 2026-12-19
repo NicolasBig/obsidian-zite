@@ -76,7 +76,7 @@ export interface Tokenized {
   missing: string[];
 }
 
-export const TOKEN_RE = /ZOTSIDIANCITE(\d+)X/g;
+export const TOKEN_RE = /SIMPLEZOTEROCITE(\d+)X/g;
 
 /**
  * Swaps citations for tokens that survive Markdown rendering; citations with no items are dropped.
@@ -116,7 +116,7 @@ export function tokenizeCitations(
     codes[i] = code;
     fields[i] = code ? `<a href="${DOCS_URL}">${escapeHtml(code)}</a>` : "";
     labels[i] = `(${[...new Set(group.links.filter((l) => getItem(l.item)).map((l) => l.text))].join("; ")})`;
-    const token = items.length ? `ZOTSIDIANCITE${i}X` : "";
+    const token = items.length ? `SIMPLEZOTEROCITE${i}X` : "";
     // A citation with nothing left to cite also drops the space before it.
     const from = items.length ? group.from : group.from - /[ \t]*$/.exec(md.slice(0, group.from))![0].length;
     md = md.slice(0, from) + token + md.slice(group.to);
@@ -150,7 +150,7 @@ export function transferDocument(o: DocumentOptions): string {
   return (
     `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(o.title)}</title></head><body>` +
     `<p>ZOTERO_TRANSFER_DOCUMENT</p><p> </p>` +
-    `<p>Exported from Obsidian by Zotsidian. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
+    `<p>Exported from Obsidian by Simple Zotero. In Google Docs, choose Zotero → Refresh to turn the citations into live Zotero citations.</p><p> </p>` +
     o.bodyHtml +
     (o.hasCitations && o.includeBibliography
       ? (o.bibliographyHeading ? `<h2>${escapeHtml(o.bibliographyHeading)}</h2>` : "") +

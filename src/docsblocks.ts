@@ -177,7 +177,7 @@ function tidy(input: ClipInline[]): ClipInline[] {
     }
     let text = r.text;
     if (prevEndsSpace || text.startsWith(SOFT_BREAK)) text = text.replace(/^ +/, "");
-    text = text.replace(/ *\u000b */g, SOFT_BREAK);
+    text = text.replace(/ *\v */g, SOFT_BREAK);
     if (text.startsWith(SOFT_BREAK)) {
       const prev = out[out.length - 1];
       if (prev && isRun(prev)) prev.text = prev.text.replace(/ +$/, "");
@@ -192,7 +192,7 @@ function tidy(input: ClipInline[]): ClipInline[] {
   while (out.length) {
     const last = out[out.length - 1];
     if (!isRun(last)) break;
-    last.text = last.text.replace(/[ \u000b]+$/, "");
+    last.text = last.text.replace(/[ \v]+$/, "");
     if (last.text) break;
     out.pop();
   }
@@ -200,7 +200,7 @@ function tidy(input: ClipInline[]): ClipInline[] {
   while (out.length) {
     const first = out[0];
     if (!isRun(first)) break;
-    first.text = first.text.replace(/^[ \u000b]+/, "");
+    first.text = first.text.replace(/^[ \v]+/, "");
     if (first.text) break;
     out.shift();
   }

@@ -53,12 +53,12 @@ test("citation field carries zotero.org URIs and CSL data, HTML-escaped", () => 
 test("groups become one field each; unknown items drop with the space before them", () => {
   const text = `One ${A} ${B}. Two ${X}. Three ${A}, ${X} ${B}.`;
   const { markdown, fields, missing } = tokenizeCitations(text, indexCitations(text), lookup);
-  assert.equal(markdown, "One ZOTSIDIANCITE0X. Two. Three ZOTSIDIANCITE2X, ZOTSIDIANCITE3X.");
+  assert.equal(markdown, "One SIMPLEZOTEROCITE0X. Two. Three SIMPLEZOTEROCITE2X, SIMPLEZOTEROCITE3X.");
   assert.equal(fields[1], "");
   assert.deepEqual(decode(fields[0]).citationItems.map((c: { id: string }) => c.id), ["AAAAAAAA", "BBBBBBBB"]);
   assert.deepEqual(decode(fields[3]).citationItems.map((c: { id: string }) => c.id), ["BBBBBBBB"]);
   assert.deepEqual(missing, ["Nobody, X, 2000"]);
-  assert.equal(replaceTokens("<p>x ZOTSIDIANCITE2X y</p>", fields), `<p>x ${fields[2]} y</p>`);
+  assert.equal(replaceTokens("<p>x SIMPLEZOTEROCITE2X y</p>", fields), `<p>x ${fields[2]} y</p>`);
 });
 
 test("strips frontmatter only at the start", () => {

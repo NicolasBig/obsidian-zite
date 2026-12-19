@@ -148,7 +148,7 @@ export class LibraryIndex {
     if (this.destroyed) return;
     const failure =
       results.find((r): r is PromiseRejectedResult => r.status === "rejected") ??
-      (groupsError ? ({ status: "rejected", reason: groupsError } as PromiseRejectedResult) : undefined);
+      (groupsError ? ({ status: "rejected", reason: groupsError }) : undefined);
     if (changed) this.flat = null;
     if (failure) {
       this.fail(failure.reason);

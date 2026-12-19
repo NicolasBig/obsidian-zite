@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Zotsidian are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Simple Zotero are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Each pull request that changes what users see or do adds a line under **Unreleased**, written for users rather than as a commit summary.
 
@@ -33,7 +33,7 @@ Nothing has been released yet. `manifest.json` says 0.1.0, which is the version 
 
 These matter only if you installed a development build.
 
-- The plugin is now called Zotsidian (formerly Obstero), with plugin ID `zotsidian`. Move it to `.obsidian/plugins/zotsidian/`. Settings from the old folder don't carry over unless you copy `data.json` across. ([#2])
+- The plugin is now called Simple Zotero (formerly Obstero, then Zotsidian), with plugin ID `simple-zotero`, because Obsidian's directory doesn't allow names with parts of "Obsidian" in them. Move it to `.obsidian/plugins/simple-zotero/`, and copy `data.json` from the old plugin folder to keep your settings. CSS classes now start with `simple-zotero-` instead of `zotsidian-`, so update any CSS snippet that styles them. ([#2], [#21])
 - The transfer-format commands are renamed **Copy for a new Google Doc (Zotero transfer format)** and **Export to Google Docs (file for a new Doc)**, and the copy's command ID changed, so re-assign any hotkey you gave it. ([#14])
 - **Insert citation** is renamed **Cite (insert citation)**, so typing `/cite` finds it when Obsidian's Slash commands core plugin is on. Its command ID is unchanged, so hotkeys keep working. ([#17])
 - **Copy for Google Docs** is now **Copy with citations**. Its command ID is unchanged, so hotkeys keep working. ([#18])
@@ -41,6 +41,8 @@ These matter only if you installed a development build.
 - The build writes a complete plugin folder to `dist/`. Copy or link that folder, not the repository root. ([#5])
 
 ### Fixed
+
+- A hover card left open when the plugin is disabled or updated now closes. ([#21])
 
 - Titles with Zotero's rich-text formatting, such as *Balanus amphitrite* or α₂, show in the picker in italics, subscript, superscript, bold or small caps instead of as raw `<i>` and `<sub>` tags with gaps around them. Typing matches the visible words only, so `sub` no longer finds every title with a subscript, and inserted link text never contains tags. ([#19])
 
@@ -63,3 +65,4 @@ These matter only if you installed a development build.
 [#18]: https://github.com/jowch/zotsidian/pull/18
 [#19]: https://github.com/jowch/zotsidian/pull/19
 [#20]: https://github.com/jowch/zotsidian/pull/20
+[#21]: https://github.com/jowch/zotsidian/pull/21

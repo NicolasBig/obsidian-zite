@@ -1,7 +1,7 @@
 {
-  "name": "zotsidian",
+  "name": "simple-zotero",
   "version": "0.1.0",
-  "description": "Insert Zotero citations in Obsidian, render them as numbers with a bibliography, and export to Google Docs.",
+  "description": "Zotero citations you can copy into Google Docs or Word.",
   "type": "module",
   "main": "dist/main.js",
   "engines": {
@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts"
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./test/setup.ts --test test/*.test.ts",
+    "lint": "eslint ."
   },
   "license": "MIT",
   "devDependencies": {
@@ -18,9 +19,11 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.0",
     "@types/node": "^22.0.0",
-    "builtin-modules": "^4.0.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "^1.16.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0"
   }
 }

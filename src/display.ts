@@ -128,7 +128,7 @@ export function displayCitation(
         return {
           text: nums
             .map((n, i) => {
-              const own = styled[i] && namedNumber(styled[i]!);
+              const own = styled[i] && namedNumber(styled[i]);
               return own ? `${own.before}${withPages(String(n), n)}${own.after}` : `${texts[i] ?? ""} [${withPages(String(n), n)}]`.trim();
             })
             .filter((t, i, all) => all.indexOf(t) === i)

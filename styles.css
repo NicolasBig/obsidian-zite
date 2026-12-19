@@ -1,58 +1,58 @@
-.zotsidian-cite {
+.simple-zotero-cite {
   color: var(--link-color);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.zotsidian-cite.zotsidian-cite-text {
+.simple-zotero-cite.simple-zotero-cite-text {
   white-space: normal;
 }
 
-.zotsidian-cite:hover {
+.simple-zotero-cite:hover {
   color: var(--link-color-hover);
   text-decoration: underline;
 }
 
-.zotsidian-bibliography {
+.simple-zotero-bibliography {
   margin-top: 2em;
   padding-top: 0.75em;
   border-top: 1px solid var(--background-modifier-border);
   font-size: var(--font-smaller);
 }
 
-.zotsidian-bibliography-heading {
+.simple-zotero-bibliography-heading {
   font-weight: var(--font-semibold);
   font-size: var(--font-ui-medium);
   margin-bottom: 0.5em;
 }
 
-.zotsidian-bibliography-error {
+.simple-zotero-bibliography-error {
   color: var(--text-error);
   margin-bottom: 0.5em;
 }
 
-ol.zotsidian-bibliography-list {
+ol.simple-zotero-bibliography-list {
   list-style: none;
   padding-left: 0;
   margin: 0;
 }
 
-.zotsidian-bibliography-entry {
+.simple-zotero-bibliography-entry {
   display: grid;
   grid-template-columns: 2.5em 1fr;
   margin-bottom: 0.4em;
 }
 
-.zotsidian-bibliography-number {
+.simple-zotero-bibliography-number {
   color: var(--text-muted);
 }
 
-.zotsidian-bibliography-status {
+.simple-zotero-bibliography-status {
   color: var(--text-muted);
   font-style: italic;
 }
 
-.zotsidian-bibliography-links {
+.simple-zotero-bibliography-links {
   grid-column: 2;
   display: flex;
   flex-wrap: wrap;
@@ -60,47 +60,47 @@ ol.zotsidian-bibliography-list {
   font-size: var(--font-smallest);
 }
 
-.zotsidian-suggestion-meta,
-.zotsidian-suggestion-library {
+.simple-zotero-suggestion-meta,
+.simple-zotero-suggestion-library {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.zotsidian-bibliography-links a {
+.simple-zotero-bibliography-links a {
   white-space: nowrap;
 }
 
 /* "Copy key" sits with the Article and Zotero links and looks like one. */
-.zotsidian-bibliography-links button.zotsidian-copy-key {
+.simple-zotero-bibliography-links button.simple-zotero-copy-key {
   all: unset;
   color: var(--link-color);
   cursor: pointer;
   white-space: nowrap;
 }
 
-.zotsidian-bibliography-links button.zotsidian-copy-key:hover {
+.simple-zotero-bibliography-links button.simple-zotero-copy-key:hover {
   text-decoration: underline;
 }
 
-.zotsidian-bibliography-links button.zotsidian-copy-key:focus-visible {
+.simple-zotero-bibliography-links button.simple-zotero-copy-key:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
 
 /* Author-date and note styles list entries alphabetically, without numbers. */
-.zotsidian-bibliography-unnumbered .zotsidian-bibliography-entry {
+.simple-zotero-bibliography-unnumbered .simple-zotero-bibliography-entry {
   grid-template-columns: 1fr;
   padding-left: 1.5em;
   text-indent: -1.5em;
 }
 
-.zotsidian-bibliography-unnumbered .zotsidian-bibliography-links {
+.simple-zotero-bibliography-unnumbered .simple-zotero-bibliography-links {
   grid-column: 1;
   text-indent: 0;
 }
 
 /* Hover card for citations of Zotero annotations: the reference, then each highlight or image. */
-.zotsidian-hover-card {
+.simple-zotero-hover-card {
   position: fixed;
   z-index: var(--layer-tooltip);
   max-width: min(420px, 90vw);
@@ -116,18 +116,18 @@ ol.zotsidian-bibliography-list {
   pointer-events: none;
 }
 
-.zotsidian-hover-entry + .zotsidian-hover-entry {
+.simple-zotero-hover-entry + .simple-zotero-hover-entry {
   margin-top: 8px;
 }
 
-.zotsidian-hover-annotation {
+.simple-zotero-hover-annotation {
   margin-top: 6px;
   padding-left: 8px;
   border-left: 2px solid var(--background-modifier-border);
 }
 
 /* Long quotes end in an ellipsis rather than running off the card's bottom edge. */
-.zotsidian-hover-quote {
+.simple-zotero-hover-quote {
   font-style: italic;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -135,18 +135,18 @@ ol.zotsidian-bibliography-list {
   overflow: hidden;
 }
 
-.zotsidian-hover-comment,
-.zotsidian-hover-page,
-.zotsidian-hover-status {
+.simple-zotero-hover-comment,
+.simple-zotero-hover-page,
+.simple-zotero-hover-status {
   color: var(--text-muted);
 }
 
-.zotsidian-hover-image img {
+.simple-zotero-hover-image img {
   display: block;
   max-width: 100%;
   max-height: 30vh;
   margin: 2px 0;
 
-.zotsidian-small-caps {
+.simple-zotero-small-caps {
   font-variant: small-caps;
 }

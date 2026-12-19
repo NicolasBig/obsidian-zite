@@ -21,7 +21,7 @@ export class ItemCache<T = ZoteroItem> {
   private retriedRefused = new Set<string>();
   private pending = new Set<string>();
   private queue: ItemRef[] = [];
-  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private flushTimer: number | null = null;
   private listeners = new Set<(ids: Set<string>) => void>();
   private outcomeListeners = new Set<(error: unknown) => void>();
   /** Bumped by clear(), so answers to requests made before it are dropped */
@@ -84,7 +84,7 @@ export class ItemCache<T = ZoteroItem> {
       this.queue.push(ref);
     }
     if (this.queue.length && this.flushTimer === null) {
-      this.flushTimer = setTimeout(() => void this.flush(), this.flushDelayMs);
+      this.flushTimer = window.setTimeout(() => void this.flush(), this.flushDelayMs);
     }
   }
 
@@ -113,7 +113,7 @@ export class ItemCache<T = ZoteroItem> {
     this.retriedRefused.clear();
     this.pending.clear();
     this.queue = [];
-    if (this.flushTimer !== null) clearTimeout(this.flushTimer);
+    if (this.flushTimer !== null) window.clearTimeout(this.flushTimer);
     this.flushTimer = null;
     this.notify(null);
   }

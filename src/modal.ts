@@ -16,7 +16,7 @@ function renderRichMatches(el: HTMLElement, segments: Segment[], ranges: [number
   for (const run of highlightRuns(segments, ranges)) {
     let parent: HTMLElement = el;
     for (const mark of run.marks) {
-      parent = parent.createEl(MARK_TAG[mark], mark === "sc" ? { cls: "zotsidian-small-caps" } : {});
+      parent = parent.createEl(MARK_TAG[mark], mark === "sc" ? { cls: "simple-zotero-small-caps" } : {});
     }
     if (run.highlight) parent.createSpan({ cls: "suggestion-highlight", text: run.text });
     else parent.appendText(run.text);
@@ -91,7 +91,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
   }
 
   onOpen(): void {
-    super.onOpen();
+    void super.onOpen();
     // Search what is already loaded, and pick up anything added to Zotero since the last refresh.
     // Re-run the query only while the list is empty (loading, or nothing matched yet), so a refresh
     // landing late never moves the selection the user is arrowing through.
@@ -206,23 +206,23 @@ export class CitationModal extends SuggestModal<Suggestion> {
 
   renderSuggestion(suggestion: Suggestion, el: HTMLElement): void {
     const query = this.inputEl.value;
-    el.addClass("zotsidian-suggestion");
+    el.addClass("simple-zotero-suggestion");
     const { entry } = suggestion;
     if (suggestion.kind === "item") {
-      const titleEl = el.createDiv({ cls: "zotsidian-suggestion-title" });
+      const titleEl = el.createDiv({ cls: "simple-zotero-suggestion-title" });
       renderRichMatches(titleEl, entry.titleSegments, matchRanges(entry.title, query));
-      renderMatches(el.createDiv({ cls: "zotsidian-suggestion-meta" }), entry.meta, matchRanges(entry.meta, query));
+      renderMatches(el.createDiv({ cls: "simple-zotero-suggestion-meta" }), entry.meta, matchRanges(entry.meta, query));
     } else {
       const a = suggestion.annotation;
       const summary = annotationSummary(a);
-      renderMatches(el.createDiv({ cls: "zotsidian-suggestion-title zotsidian-suggestion-quote" }), summary, matchRanges(summary, query));
+      renderMatches(el.createDiv({ cls: "simple-zotero-suggestion-title simple-zotero-suggestion-quote" }), summary, matchRanges(summary, query));
       if (a.text && a.comment) {
-        renderMatches(el.createDiv({ cls: "zotsidian-suggestion-meta" }), a.comment, matchRanges(a.comment, query));
+        renderMatches(el.createDiv({ cls: "simple-zotero-suggestion-meta" }), a.comment, matchRanges(a.comment, query));
       }
       const where = [a.pageLabel ? `p. ${a.pageLabel}` : "", entry.title].filter(Boolean).join(" · ");
-      el.createDiv({ cls: "zotsidian-suggestion-meta", text: where });
+      el.createDiv({ cls: "simple-zotero-suggestion-meta", text: where });
     }
-    if (entry.libraryName) el.createDiv({ cls: "zotsidian-suggestion-library", text: entry.libraryName });
+    if (entry.libraryName) el.createDiv({ cls: "simple-zotero-suggestion-library", text: entry.libraryName });
   }
 
   onChooseSuggestion(suggestion: Suggestion): void {

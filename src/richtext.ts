@@ -75,7 +75,7 @@ export function parseRichText(raw: string): Segment[] {
       const name = rawName.toLowerCase();
       if (!PAIRED.has(name) || (name !== "span" && attrs.trim()) || whole.endsWith("/>")) return null;
       const normal = name === "em" ? "i" : name === "strong" ? "b" : name;
-      return { at: m.index!, end: m.index! + whole.length, close: !!close, name: normal, raw: name, attrs };
+      return { at: m.index, end: m.index + whole.length, close: !!close, name: normal, raw: name, attrs };
     })
     .filter((t) => t !== null);
   // A tag is markup only with its partner: a stray "<b>" or "</i>" is literal text.

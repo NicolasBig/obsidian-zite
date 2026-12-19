@@ -1,0 +1,39 @@
+name: Release
+
+# Pushing a tag such as 0.1.0 builds the plugin and creates a draft GitHub release with the files
+# Obsidian installs. Publish the draft by hand once it looks right.
+on:
+  push:
+    tags:
+      - "*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Check the tag matches manifest.json and versions.json
+        run: |
+          version=$(node -p 'require("./manifest.json").version')
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match manifest.json version $version" >&2
+            exit 1
+          fi
+          node -e 'const v=require("./versions.json"); if (!(process.argv[1] in v)) { console.error("versions.json has no entry for " + process.argv[1]); process.exit(1); }' "$version"
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." \
+            dist/main.js dist/manifest.json dist/styles.css

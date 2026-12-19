@@ -15,15 +15,15 @@ import {
   transferDocument,
 } from "./transfer.ts";
 
-/** Class on the export render container; Zotsidian's reading-view post-processor leaves it alone. */
-export const EXPORT_CLASS = "zotsidian-export";
+/** Class on the export render container; Simple Zotero's reading-view post-processor leaves it alone. */
+export const EXPORT_CLASS = "simple-zotero-export";
 
 /** Leaves plain HTML that Google Docs imports cleanly. */
 function simplify(root: HTMLElement): void {
   root
     .querySelectorAll("button, .copy-code-button, .frontmatter, .metadata-container, .collapse-indicator, .list-collapse-indicator")
     .forEach((el) => el.remove());
-  root.querySelectorAll("a.internal-link").forEach((a) => a.replaceWith(document.createTextNode(a.textContent ?? "")));
+  root.querySelectorAll("a.internal-link").forEach((a) => a.replaceWith(root.ownerDocument.createTextNode(a.textContent ?? "")));
   root.querySelectorAll("*").forEach((el) => {
     for (const attr of Array.from(el.attributes)) {
       const keep =
@@ -191,7 +191,7 @@ export async function exportToGoogleDocs(
   const dir = file.parent && file.parent.path !== "/" ? `${file.parent.path}/` : "";
   const path = normalizePath(`${dir}${file.basename} (Google Docs).html`);
   const existing = app.vault.getAbstractFileByPath(path);
-  if (existing instanceof TFile) await app.vault.modify(existing, html);
+  if (existing instanceof TFile) await app.vault.process(existing, () => html);
   else await app.vault.create(path, html);
 
   return { path, citations, missing, withoutPage };
