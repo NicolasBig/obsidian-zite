@@ -1,13 +1,19 @@
-import { requestUrl } from "obsidian";
+import { type RequestUrlResponse, requestUrl } from "obsidian";
 import { type ItemRef, itemId } from "./citations.ts";
 import { type CslItem, ZoteroError, type ZoteroItem } from "./csl.ts";
 
 interface ApiItem {
   key: string;
   library: { type: "user" | "group"; id: number };
-  data: { itemType: string; parentItem?: string };
+  data: { itemType: string; parentItem?: string; dateModified?: string };
   csljson?: string | CslItem | CslItem[];
   bib?: string;
+}
+
+/** An item from a library listing, with the time Zotero last changed it */
+export interface LibraryItem {
+  item: ZoteroItem;
+  dateModified: string;
 }
 
 const BASE = "http://localhost:23119/api";
@@ -15,16 +21,28 @@ const SKIP_TYPES = new Set(["attachment", "note", "annotation"]);
 
 export class ZoteroClient {
   zoteroVersion = "";
+  /** Identifies the Zotero instance (Zotero 10+), so cached versions from another profile are not trusted */
+  serverId: string | null = null;
 
   constructor(private getStyle: () => string) {}
 
   private async get(path: string, params: Record<string, string>): Promise<ApiItem[]> {
+    const res = await this.request(path, params);
+    return res.json as ApiItem[];
+  }
+
+  /** Sends a GET and turns failures into ZoteroErrors. A 304 is returned, not thrown. */
+  private async request(
+    path: string,
+    params: Record<string, string>,
+    headers: Record<string, string> = {},
+  ): Promise<RequestUrlResponse> {
     const url = `${BASE}${path}?${new URLSearchParams(params)}`;
     let res;
     try {
       res = await requestUrl({
         url,
-        headers: { "Zotero-Allowed-Request": "1" },
+        headers: { "Zotero-Allowed-Request": "1", ...headers },
         throw: false,
       });
     } catch (e) {
@@ -46,13 +64,14 @@ export class ZoteroClient {
         "unsupported",
       );
     }
-    if (res.status !== 200) {
+    if (res.status !== 200 && res.status !== 304) {
       throw new ZoteroError(
         `Zotero returned ${res.status}: ${res.text.slice(0, 200)}. Run “Reload citations from Zotero” to try again.`,
       );
     }
-    this.zoteroVersion = res.headers["x-zotero-version"] ?? res.headers["X-Zotero-Version"] ?? this.zoteroVersion;
-    return res.json as ApiItem[];
+    this.zoteroVersion = header(res, "X-Zotero-Version") ?? this.zoteroVersion;
+    this.serverId = header(res, "Zotero-Server-ID") ?? this.serverId;
+    return res;
   }
 
   private convert(api: ApiItem, groupId: string | null): ZoteroItem | null {
@@ -85,14 +104,83 @@ export class ZoteroClient {
     await this.get("/users/0/items/top", { limit: "1" });
   }
 
-  async search(query: string, groupId: string | null = null, limit = 25): Promise<ZoteroItem[]> {
-    const items = await this.get(`${this.libraryPath(groupId)}/items/top`, {
-      q: query,
-      qmode: "titleCreatorYear",
-      limit: String(limit),
+  /**
+   * The version of every top-level item in a library, keyed by item key, with the library's version.
+   * Returns null when nothing changed since sinceVersion.
+   */
+  async versions(
+    groupId: string | null,
+    sinceVersion: number | null,
+  ): Promise<{ version: number | null; versions: Record<string, number> } | null> {
+    const res = await this.request(
+      `${this.libraryPath(groupId)}/items/top`,
+      { format: "versions" },
+      sinceVersion === null ? {} : { "If-Modified-Since-Version": String(sinceVersion) },
+    );
+    if (res.status === 304) return null;
+    const version = Number(header(res, "Last-Modified-Version"));
+    return { version: Number.isFinite(version) ? version : null, versions: res.json as Record<string, number> };
+  }
+
+  /** One page of a library's top-level items, with CSL-JSON, oldest first so pages stay stable as items are added. */
+  /** keys lists every item Zotero sent, including standalone notes and attachments left out of items. */
+  async topItems(
+    groupId: string | null,
+    start: number,
+    limit: number,
+  ): Promise<{ items: LibraryItem[]; keys: string[] }> {
+    const res = await this.request(`${this.libraryPath(groupId)}/items/top`, {
       include: "data,csljson",
+      sort: "dateAdded",
+      direction: "asc",
+      start: String(start),
+      limit: String(limit),
     });
-    return items.map((i) => this.convert(i, groupId)).filter((i): i is ZoteroItem => i !== null);
+    const api = res.json as ApiItem[];
+    return { items: this.convertAll(api, groupId), keys: api.map((a) => a.key) };
+  }
+
+  /**
+   * Whether item versions change on local edits. From Zotero 10 they do; before that they are
+   * synced versions that only move when Zotero syncs.
+   */
+  server(): { id: string | null; localVersions: boolean } {
+    return { id: this.serverId, localVersions: parseInt(this.zoteroVersion, 10) >= 10 };
+  }
+
+  /** The most recently modified top-level items, newest first. */
+  async recentItems(groupId: string | null, limit: number): Promise<LibraryItem[]> {
+    const res = await this.request(`${this.libraryPath(groupId)}/items/top`, {
+      include: "data,csljson",
+      sort: "dateModified",
+      direction: "desc",
+      limit: String(limit),
+    });
+    return this.convertAll(res.json as ApiItem[], groupId);
+  }
+
+  /** Items by key with CSL-JSON but no formatted entry, which is cheaper than fetch(). */
+  async items(groupId: string | null, keys: string[]): Promise<LibraryItem[]> {
+    const out: LibraryItem[] = [];
+    for (let i = 0; i < keys.length; i += 50) {
+      const chunk = keys.slice(i, i + 50);
+      const res = await this.request(`${this.libraryPath(groupId)}/items`, {
+        itemKey: chunk.join(","),
+        include: "data,csljson",
+        limit: String(chunk.length),
+      });
+      out.push(...this.convertAll(res.json as ApiItem[], groupId));
+    }
+    return out;
+  }
+
+  private convertAll(api: ApiItem[], groupId: string | null): LibraryItem[] {
+    const out: LibraryItem[] = [];
+    for (const a of api) {
+      const item = this.convert(a, groupId);
+      if (item) out.push({ item, dateModified: a.data.dateModified ?? "" });
+    }
+    return out;
   }
 
   async groups(): Promise<{ id: string; name: string }[]> {
@@ -130,6 +218,12 @@ export class ZoteroClient {
     }
     return out;
   }
+}
+
+function header(res: RequestUrlResponse, name: string): string | undefined {
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(res.headers)) if (k.toLowerCase() === lower) return v;
+  return undefined;
 }
 
 /** Keeps the entry text and drops the style's own number, which assumes a one-item bibliography. */

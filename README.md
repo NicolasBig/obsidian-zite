@@ -24,7 +24,7 @@ Two at once [Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD) [Lande, Na
 
 ## Commands
 
-- **Insert citation**: search all your Zotero libraries by title, author or year and insert a citation link at the cursor.
+- **Insert citation**: search all your Zotero libraries as you type, by any mix of words from the title, authors, journal and year (such as `lee macrophage 2019`), and insert a citation link at the cursor. Zotsidian loads your libraries once in the background and picks up changes each time the picker opens.
 - **Export to Google Docs**: writes `<note> (Google Docs).html` next to the note. Upload it to Google Drive, open it with Google Docs, then choose Zotero → Refresh. Zotero turns each citation into a live Zotero citation and adds the bibliography.
 - **Reload citations from Zotero**: drops the cached entries, for example after editing an item in Zotero.
 

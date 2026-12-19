@@ -13,6 +13,7 @@ import type { EditorView } from "@codemirror/view";
 import { type CitationIndex, indexCitations, itemId } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import { EXPORT_CLASS, exportToGoogleDocs } from "./export.ts";
+import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
 import { livePreviewExtension, processReadingSection, refreshCitations, renderBibliography } from "./render.ts";
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
@@ -34,6 +35,7 @@ export default class ZotsidianPlugin extends Plugin {
   cache!: ItemCache;
   status!: ZoteroStatus;
   private statusEl!: HTMLElement;
+  library!: LibraryIndex;
   /** Citation order last used in reading view, per file, to spot sections numbered with a stale order */
   private readingOrder = new Map<string, string>();
   private rerenderTimer: number | null = null;
@@ -45,6 +47,9 @@ export default class ZotsidianPlugin extends Plugin {
     this.client = new ZoteroClient(() => this.settings.style);
     this.status = new ZoteroStatus(() => this.client.ping());
     this.cache = new ItemCache(this.client);
+    this.library = new LibraryIndex(this.client);
+    // Load the picker's index in the background so the first search is instant.
+    this.app.workspace.onLayoutReady(() => void this.library.refresh().catch(() => {}));
 
     this.registerEditorExtension(livePreviewExtension(this.cache, () => this.settings.bibliographyHeading));
     this.registerMarkdownPostProcessor((el, ctx) => this.postProcess(el, ctx));
@@ -54,7 +59,7 @@ export default class ZotsidianPlugin extends Plugin {
     this.addCommand({
       id: "insert-citation",
       name: "Insert citation",
-      editorCallback: (editor) => new CitationModal(this.app, this.client, editor).open(),
+      editorCallback: (editor) => new CitationModal(this.app, this.library, editor).open(),
     });
     this.addCommand({
       id: "export-google-docs",
@@ -69,7 +74,10 @@ export default class ZotsidianPlugin extends Plugin {
     this.addCommand({
       id: "refresh-citations",
       name: "Reload citations from Zotero",
-      callback: () => this.cache.clear(),
+      callback: () => {
+        this.cache.clear();
+        this.library.reload().catch(() => {});
+      },
     });
 
     this.addSettingTab(new ZotsidianSettingTab(this.app, this));
@@ -78,6 +86,7 @@ export default class ZotsidianPlugin extends Plugin {
   onunload(): void {
     this.status.destroy();
     this.cache.destroy();
+    this.library.destroy();
     if (this.rerenderTimer !== null) window.clearTimeout(this.rerenderTimer);
   }
 
@@ -101,6 +110,8 @@ export default class ZotsidianPlugin extends Plugin {
   private async checkZotero(): Promise<boolean> {
     const ok = await this.status.check();
     if (ok) this.cache.retryFailed();
+    // Zotero came up after Obsidian: load the picker's index now rather than on the first search.
+    if (ok && !this.library.ready) this.library.refresh().catch(() => {});
     return ok;
   }
 
