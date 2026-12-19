@@ -5,3 +5,4 @@ dist/
 *.map
 data.json
 .DS_Store
+.obsidian-cache/

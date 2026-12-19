@@ -309,10 +309,10 @@ export default class ZitePlugin extends Plugin {
     this.forEachCitingView(ids, (view) => {
       // Rerender reading view even when it's hidden: switching back to it shows what it last drew,
       // which would keep an old bibliography or "(loading…)".
+      // Refresh live preview even while reading view shows, for the same reason: switching to it
+      // dispatches no transaction, so it would keep showing "(loading…)" for items that arrived.
       view.previewMode.rerender(true);
-      if (view.getMode() !== "preview") {
-        (view.editor as unknown as { cm?: EditorView }).cm?.dispatch({ effects: refreshCitations.of(null) });
-      }
+      (view.editor as unknown as { cm?: EditorView }).cm?.dispatch({ effects: refreshCitations.of(null) });
     });
   }
 

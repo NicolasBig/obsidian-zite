@@ -12,5 +12,6 @@
     "lib": ["DOM", "ES2020"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "exclude": ["test/e2e"]
 }

@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly, so a new Obsidian beta or release is tried even when nothing is merged.
+  schedule:
+    - cron: "0 6 * * 1"
 
 jobs:
   test:
@@ -19,3 +22,62 @@ jobs:
       - run: npm run lint:css
       - run: npm run build
       - run: npm test
+
+  # Zite in a real Obsidian against a fake Zotero, plus performance checks. See CONTRIBUTING.md.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      # Obsidian downloads, renewed weekly so new releases are picked up without saving a cache per run.
+      - uses: actions/cache@v4
+        with:
+          path: .obsidian-cache
+          key: obsidian-${{ steps.week.outputs.week }}
+          restore-keys: obsidian-
+      - name: Performance summary header
+        run: printf '### Performance\n\n| Measurement | Value | Budget |\n| --- | --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+      - run: xvfb-run -a npm run test:e2e
+
+  # The same tests on the current Obsidian beta, to spot problems before a release reaches users.
+  # Beta downloads need an Obsidian Insiders account, with two-factor sign-in off, in the
+  # OBSIDIAN_EMAIL and OBSIDIAN_PASSWORD repository secrets; without them this job only notes that
+  # it skipped. A beta failure doesn't block merging.
+  e2e-beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    env:
+      OBSIDIAN_EMAIL: ${{ secrets.OBSIDIAN_EMAIL }}
+      OBSIDIAN_PASSWORD: ${{ secrets.OBSIDIAN_PASSWORD }}
+      OBSIDIAN_VERSIONS: latest-beta/latest
+    steps:
+      - id: creds
+        run: |
+          if [ -n "$OBSIDIAN_EMAIL" ] && [ -n "$OBSIDIAN_PASSWORD" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped: set OBSIDIAN_EMAIL and OBSIDIAN_PASSWORD secrets to test the Obsidian beta."
+          fi
+      - if: steps.creds.outputs.ok
+        uses: actions/checkout@v4
+      - if: steps.creds.outputs.ok
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.creds.outputs.ok
+        run: npm ci && npm run build
+      - if: steps.creds.outputs.ok
+        name: Performance summary header
+        run: printf '### Performance (beta)\n\n| Measurement | Value | Budget |\n| --- | --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.creds.outputs.ok
+        run: xvfb-run -a npm run test:e2e

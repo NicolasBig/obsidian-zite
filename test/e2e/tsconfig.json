@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "types": ["node", "@wdio/globals/types", "@wdio/mocha-framework", "wdio-obsidian-service"]
+  },
+  "include": ["./**/*.ts", "../../wdio.conf.mts"],
+  // The root config excludes test/e2e; without this, that exclude would apply here too.
+  "exclude": []
+}
