@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { ZoteroError } from "../src/csl.ts";
+import { ZoteroError, type ZoteroItem } from "../src/csl.ts";
 import { ZoteroStatus, type ZoteroState } from "../src/status.ts";
 
 mock.timers.enable({ apis: ["setTimeout", "Date"] });
@@ -124,10 +124,10 @@ test("a ping that finishes after destroy() starts no new retries", async () => {
   assert.equal(calls, 1);
 });
 
-test("wiring: an unreachable fetch only pings; going online retries failed items", async () => {
+async function wiring() {
   const { ItemCache } = await import("../src/cache.ts");
   const { connectCacheToStatus } = await import("../src/status.ts");
-  const fetches: { reject: (e: Error) => void; resolve: (m: Map<string, never>) => void }[] = [];
+  const fetches: { reject: (e: Error) => void; resolve: (m: Map<string, ZoteroItem>) => void }[] = [];
   const cache = new ItemCache(
     { fetch: () => new Promise((resolve, reject) => fetches.push({ resolve, reject })) },
     30,
@@ -135,27 +135,94 @@ test("wiring: an unreachable fetch only pings; going online retries failed items
   const ping = fakePing();
   ping.up = true;
   const status = new ZoteroStatus(ping.fn, { minDelayMs: 5000 });
-  connectCacheToStatus(cache, status);
+  const disconnect = connectCacheToStatus(cache, status, { minDelayMs: 5000, maxDelayMs: 20000 });
   await status.check();
-  const r = { groupId: null, key: "AAAAAAAA" };
+  const unreachable = () => new ZoteroError("Zotero did not answer within 15 s.", "unreachable");
+  /** Advances time step by step, so timers set by other timers also fire. */
+  const advance = async (ms: number) => {
+    for (let t = 0; t < ms; t += 10) {
+      mock.timers.tick(10);
+      await flushMicrotasks();
+    }
+  };
+  return { cache, status, ping, fetches, disconnect, unreachable, advance };
+}
 
-  cache.request([r]);
-  mock.timers.tick(30);
-  fetches[0].reject(new ZoteroError("Could not reach Zotero.", "unreachable"));
-  await flushMicrotasks();
-  assert.equal(ping.calls, 2, "the failure asked for a ping");
-  assert.equal(status.state, "online", "the ping, not the fetch, decides");
-  mock.timers.tick(60000);
-  await flushMicrotasks();
-  assert.equal(fetches.length, 1, "no retry while the state did not change, so no loop");
-
+test("wiring: going offline and back online retries failed items", async () => {
+  const { cache, status, ping, fetches, disconnect, unreachable, advance } = await wiring();
+  cache.request([{ groupId: null, key: "AAAAAAAA" }]);
+  await advance(30);
   ping.up = false;
-  await status.check();
+  fetches[0].reject(unreachable());
+  await flushMicrotasks();
   assert.equal(status.state, "offline");
   ping.up = true;
   await status.check();
-  mock.timers.tick(30);
+  await advance(30);
   assert.equal(fetches.length, 2, "coming back online retried the failed item");
+  disconnect();
+  status.destroy();
+  cache.destroy();
+});
+
+test("wiring: a fetch that times out while the ping succeeds is retried on a backoff, not a loop", async () => {
+  const { cache, status, ping, fetches, disconnect, unreachable, advance } = await wiring();
+  const r = { groupId: null, key: "AAAAAAAA" };
+  cache.request([r]);
+  await advance(30);
+  fetches[0].reject(unreachable());
+  await flushMicrotasks();
+  assert.equal(ping.calls, 2, "the failure asked for a ping");
+  assert.equal(status.state, "online", "the ping, not the fetch, decides");
+  await advance(4900);
+  assert.equal(fetches.length, 1);
+  await advance(200);
+  assert.equal(fetches.length, 2, "retried after 5 s, as after Zotero restarts");
+  fetches[1].reject(unreachable());
+  await advance(9900);
+  assert.equal(fetches.length, 2);
+  await advance(200);
+  assert.equal(fetches.length, 3, "then after 10 s");
+  fetches[2].resolve(new Map());
+  await flushMicrotasks();
+  assert.equal(cache.state(r), "missing", "recovered");
+  await advance(60000);
+  assert.equal(fetches.length, 3, "nothing more to retry");
+  disconnect();
+  status.destroy();
+  cache.destroy();
+});
+
+test("wiring: disconnect stops a pending retry", async () => {
+  const { cache, status, fetches, disconnect, unreachable, advance } = await wiring();
+  cache.request([{ groupId: null, key: "AAAAAAAA" }]);
+  await advance(30);
+  fetches[0].reject(unreachable());
+  await flushMicrotasks();
+  disconnect();
+  await advance(10000);
+  assert.equal(fetches.length, 1);
+  status.destroy();
+  cache.destroy();
+});
+
+test("wiring: another note's success does not reset the backoff while a retry is out", async () => {
+  const { cache, status, fetches, disconnect, unreachable, advance } = await wiring();
+  cache.request([{ groupId: "42", key: "GGGGGGGG" }]);
+  await advance(30);
+  fetches[0].reject(unreachable());
+  await advance(5100);
+  assert.equal(fetches.length, 2, "first retry after 5 s");
+  cache.request([{ groupId: null, key: "BBBBBBBB" }]);
+  await advance(30);
+  fetches[2].resolve(new Map());
+  await flushMicrotasks();
+  fetches[1].reject(unreachable());
+  await advance(9900);
+  assert.equal(fetches.length, 3, "the next retry still waits 10 s, not 5 s");
+  await advance(200);
+  assert.equal(fetches.length, 4);
+  disconnect();
   status.destroy();
   cache.destroy();
 });

@@ -48,6 +48,17 @@ export class ItemCache {
     return this.items.get(itemId(ref));
   }
 
+  /** True while the item has been requested and its answer has not arrived. */
+  isPending(ref: ItemRef): boolean {
+    return this.pending.has(itemId(ref));
+  }
+
+  /** True while some item is held because Zotero could not be reached. */
+  hasUnavailableFailures(): boolean {
+    for (const f of this.failed.values()) if (f.unavailable) return true;
+    return false;
+  }
+
   /** Why the item's fetch failed, if it did. */
   error(ref: ItemRef): string | undefined {
     return this.failed.get(itemId(ref))?.error;
@@ -110,10 +121,11 @@ export class ItemCache {
    * retry, since a lasting refusal would only repeat. Views keep showing the failure until the
    * answer arrives, so only notes citing these items re-render, and only once.
    */
-  retryFailed(): void {
+  retryFailed(unavailableOnly = false): ItemRef[] {
     const refs: ItemRef[] = [];
     for (const [id, { ref, unavailable }] of this.failed) {
       if (!unavailable) {
+        if (unavailableOnly) continue;
         if (this.retriedRefused.has(id)) continue;
         this.retriedRefused.add(id);
       }
@@ -121,6 +133,7 @@ export class ItemCache {
       refs.push(ref);
     }
     this.request(refs);
+    return refs;
   }
 
   /** Re-renders without refetching, for display-only setting changes. */

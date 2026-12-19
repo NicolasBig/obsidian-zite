@@ -1,4 +1,5 @@
 import type { ItemCache } from "./cache.ts";
+import type { ItemRef } from "./citations.ts";
 import { isUnavailable, type ZoteroError } from "./csl.ts";
 
 export type ZoteroState = "unknown" | "online" | "offline";
@@ -115,22 +116,54 @@ export class ZoteroStatus {
 }
 
 /**
- * The two rules that keep retries storm-free:
- * - A fetch that could not reach Zotero only asks for a ping, which alone decides "offline". It
- *   never retries by itself: if the ping succeeds while that fetch keeps failing, retrying here
- *   would loop. Its items wait for the next state change, focus, note open or Reload.
- * - Failed items are retried when the state becomes online.
- * Returns a function that disconnects both.
+ * How fetch failures and the status work together, without retry storms:
+ * - A fetch that could not reach Zotero (or timed out) asks for a ping, which alone decides
+ *   "offline". If Zotero is offline, its items are retried when it comes back online.
+ * - If the ping succeeds anyway (say, the first formatted request after Zotero starts hung while
+ *   the cheap ping answers), the items are retried on their own backoff: 5 s, 10 s … up to 5 min,
+ *   starting over once no such failures remain. A request that keeps failing therefore costs one
+ *   retry per backoff step, never a loop.
+ * Returns a function that disconnects everything.
  */
-export function connectCacheToStatus(cache: ItemCache, status: ZoteroStatus): () => void {
+export function connectCacheToStatus(cache: ItemCache, status: ZoteroStatus, options: StatusOptions = {}): () => void {
+  const minDelayMs = options.minDelayMs ?? 5000;
+  const maxDelayMs = options.maxDelayMs ?? 5 * 60 * 1000;
+  let delayMs = minDelayMs;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+  /** Items the last backoff retry sent, until their answer arrives */
+  let retrying: ItemRef[] = [];
+
+  const retryLater = () => {
+    if (disposed || timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      // Only what Zotero did not answer; refused items keep their one retry for a real recovery.
+      retrying = cache.retryFailed(true);
+    }, delayMs);
+    delayMs = Math.min(delayMs * 2, maxDelayMs);
+  };
+
   const offOutcome = cache.onFetchOutcome((e) => {
-    if (e === null) status.reportSuccess();
-    else if (isUnavailable(e)) void status.check();
+    if (e === null) {
+      status.reportSuccess();
+      // Start the backoff over only once nothing is waiting on it: not when another note's fetch
+      // succeeds while a retried request is still out.
+      const settled = !retrying.some((r) => cache.isPending(r));
+      if (settled) retrying = [];
+      if (settled && !cache.hasUnavailableFailures()) delayMs = minDelayMs;
+    } else if (isUnavailable(e)) {
+      void status.check().then((ok) => {
+        if (ok) retryLater();
+      });
+    }
   });
   const offChange = status.onChange((state) => {
     if (state === "online") cache.retryFailed();
   });
   return () => {
+    disposed = true;
+    if (timer !== null) clearTimeout(timer);
     offOutcome();
     offChange();
   };

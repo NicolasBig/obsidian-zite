@@ -166,3 +166,14 @@ test("clear() during a multi-library flush stops the rest of it", async () => {
   assert.equal(src.calls.length, 1, "the group library is not fetched after clear()");
   assert.equal(cache.state({ groupId: "42", key: "GGGGGGGG" }), "loading");
 });
+
+test("retryFailed(true) leaves refused items, and their one retry, alone", async () => {
+  const src = new FakeSource();
+  const cache = new ItemCache(src, 30);
+  cache.request([ref("AAAAAAAA")]);
+  mock.timers.tick(30);
+  src.calls[0].reject(new ZoteroError("Zotero returned 500", "http"));
+  await flushMicrotasks();
+  assert.deepEqual(cache.retryFailed(true), []);
+  assert.equal(cache.retryFailed().length, 1, "the one retry is still there");
+});
