@@ -120,6 +120,22 @@ export function indexCitations(text: string): CitationIndex {
   return { groups, numbers, items };
 }
 
+/**
+ * The citation link at a text offset, ends included so a cursor just after a citation counts. Where
+ * two links touch, the one starting at the offset wins.
+ */
+export function citationLinkAt(index: CitationIndex, offset: number): CitationLink | null {
+  let touching: CitationLink | null = null;
+  for (const group of index.groups) {
+    if (offset < group.from || offset > group.to) continue;
+    for (const link of group.links) {
+      if (offset >= link.from && offset < link.to) return link;
+      if (offset === link.to) touching = link;
+    }
+  }
+  return touching;
+}
+
 /** Formats numbers as "1", "1, 3" or "1–3" (runs of three or more collapse). */
 export function formatNumbers(nums: number[]): string {
   const sorted = [...new Set(nums)].sort((a, b) => a - b);

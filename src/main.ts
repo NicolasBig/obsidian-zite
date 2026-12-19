@@ -10,8 +10,9 @@ import {
   setTooltip,
 } from "obsidian";
 import type { EditorView } from "@codemirror/view";
-import { type CitationIndex, indexCitations, itemId } from "./citations.ts";
+import { type CitationIndex, citationLinkAt, indexCitations, itemId } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
+import { copyItemKey } from "./copy.ts";
 import { EXPORT_CLASS, exportToGoogleDocs } from "./export.ts";
 import { LibraryIndex } from "./library.ts";
 import { CitationModal } from "./modal.ts";
@@ -68,6 +69,16 @@ export default class ZotsidianPlugin extends Plugin {
         const file = this.app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
         if (!checking) void this.exportGoogleDocs(file);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "copy-item-key",
+      name: "Copy Zotero item key",
+      editorCheckCallback: (checking, editor) => {
+        const link = citationLinkAt(indexCitations(editor.getValue()), editor.posToOffset(editor.getCursor()));
+        if (!link) return false;
+        if (!checking) void copyItemKey(link.item);
         return true;
       },
     });

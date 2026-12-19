@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatNumbers, indexCitations, parseItemUri } from "../src/citations.ts";
+import { citationLinkAt, formatNumbers, indexCitations, parseItemUri } from "../src/citations.ts";
 
 const A = "[Lee, Nat Commun, 2019](zotero://select/library/items/UJJS8NPL)";
 const B = "[Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD)";
@@ -81,4 +81,28 @@ test("an unclosed fence runs to the end of the note", () => {
 test("a lone backtick does not pair across paragraphs", () => {
   const text = "Press the ` key.\n\nAs shown " + A + ".\n\nUse `foo`.\n";
   assert.deepEqual(indexCitations(text).items.map((i) => i.key), ["UJJS8NPL"]);
+});
+
+test("citationLinkAt finds the link under or just after the cursor", () => {
+  const text = `See ${A} ${G}. Then ${B}`;
+  const idx = indexCitations(text);
+  const a = text.indexOf(A);
+  const g = text.indexOf(G);
+  assert.equal(citationLinkAt(idx, a)?.item.key, "UJJS8NPL");
+  assert.equal(citationLinkAt(idx, a + 5)?.item.key, "UJJS8NPL");
+  assert.equal(citationLinkAt(idx, a + A.length)?.item.key, "UJJS8NPL");
+  assert.equal(citationLinkAt(idx, g + G.length)?.item.key, "ABCD1234");
+  assert.equal(citationLinkAt(idx, text.length)?.item.key, "L4XYR7PD");
+  assert.equal(citationLinkAt(idx, 0), null);
+  assert.equal(citationLinkAt(idx, a - 1), null);
+});
+
+test("citationLinkAt prefers the link that starts at the offset when two touch", () => {
+  const text = `${A}${B}`;
+  assert.equal(citationLinkAt(indexCitations(text), A.length)?.item.key, "L4XYR7PD");
+});
+
+test("citationLinkAt ignores links in code", () => {
+  const text = "`" + A + "`";
+  assert.equal(citationLinkAt(indexCitations(text), 3), null);
 });

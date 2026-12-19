@@ -26,6 +26,7 @@ Two at once [Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD) [Lande, Na
 
 - **Insert citation**: search all your Zotero libraries as you type, by any mix of words from the title, authors, journal and year (such as `lee macrophage 2019`), and insert a citation link at the cursor. Zotsidian loads your libraries once in the background and picks up changes each time the picker opens.
 - **Export to Google Docs**: writes `<note> (Google Docs).html` next to the note. Upload it to Google Drive, open it with Google Docs, then choose Zotero → Refresh. Zotero turns each citation into a live Zotero citation and adds the bibliography.
+- **Copy Zotero item key**: copies the key of the citation at the cursor (the 8 characters at the end of its `zotero://` link). Zotero's citation search finds an item by its exact key, so in a Google Doc or Word file that already uses Zotero, choose Zotero → Add/Edit Citation, paste the key and press Enter. The search takes one key at a time, so for a citation of several items, paste each key in turn. In reading view and live preview you can also right-click a citation number, or the number of a bibliography entry, to copy its key.
 - **Reload citations from Zotero**: drops the cached entries, for example after editing an item in Zotero.
 
 ## Display
