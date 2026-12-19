@@ -10,7 +10,7 @@ You need Node.js 22.6 or later.
 npm install
 npm run dev     # rebuilds dist/ on change
 npm test        # unit tests
-npm run lint    # Obsidian's own lint rules, as its plugin review applies them
+npm run lint    # Obsidian's own lint rules, as its plugin review applies them, plus a CSS check of styles.css
 ```
 
 Link or copy `dist/` to `<vault>/.obsidian/plugins/zite/` to try a build.
