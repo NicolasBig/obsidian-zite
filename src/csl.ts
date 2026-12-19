@@ -18,6 +18,7 @@ export interface CslItem {
   journalAbbreviation?: string;
   issued?: { "date-parts"?: (string | number)[][]; literal?: string };
   DOI?: string;
+  URL?: string;
   [field: string]: unknown;
 }
 
@@ -78,4 +79,16 @@ export function linkText(csl: CslItem): string {
   const parts = [firstAuthor(csl), journal(csl), year(csl)].filter(Boolean);
   if (parts.length === 0) return csl.title ?? "Untitled";
   return parts.join(", ");
+}
+
+/**
+ * Where the bibliography's "Article" link goes: the DOI resolver when the item has a DOI, else its
+ * URL if that is http(s), else nowhere. The title is the full DOI or URL, shown on hover.
+ */
+export function articleLink(csl: CslItem): { href: string; title: string } | null {
+  const doi = csl.DOI?.trim().replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "");
+  if (doi) return { href: `https://doi.org/${encodeURI(doi)}`, title: `doi:${doi}` };
+  const url = csl.URL?.trim();
+  if (url && /^https?:\/\//i.test(url)) return { href: url, title: url };
+  return null;
 }

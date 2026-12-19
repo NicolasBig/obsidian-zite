@@ -30,7 +30,7 @@ Two at once [Lee, PNAS, 2016](zotero://select/library/items/L4XYR7PD) [Lande, Na
 
 ## Display
 
-In reading view and live preview, each citation shows as a number such as `[1]` or `[1, 2]`, numbered in order of first appearance. Hovering shows the formatted reference, and clicking selects the item in Zotero. A bibliography with DOI and Zotero links appears at the bottom of the note. In live preview, moving the cursor into a citation shows its source so you can edit it.
+In reading view and live preview, each citation shows as a number such as `[1]` or `[1, 2]`, numbered in order of first appearance. Hovering shows the formatted reference, and clicking selects the item in Zotero. A bibliography appears at the bottom of the note, each entry with an "Article" link (its DOI, or its URL when it has no DOI) and a "Zotero" link. In live preview, moving the cursor into a citation shows its source so you can edit it.
 
 Citations inside embedded notes (`![[Other note]]`) and hover previews keep their readable link text instead of numbers, because their numbering would clash with the host note's. Links in frontmatter, code, `%% %%` comments and HTML comments are ignored.
 
