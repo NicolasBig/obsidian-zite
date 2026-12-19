@@ -70,9 +70,20 @@ ol.zite-bibliography-list {
   white-space: nowrap;
 }
 
-/* "Copy key" sits with the Article and Zotero links and looks like one. */
+/* "Copy key" sits with the Article and Zotero links and looks like one, so it drops Obsidian's
+   button styling. (Obsidian's review disallows `all: unset`.) */
 .zite-bibliography-links button.zite-copy-key {
-  all: unset;
+  appearance: none;
+  display: inline;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
   color: var(--link-color);
   cursor: pointer;
   white-space: nowrap;
