@@ -70,6 +70,23 @@ ol.zotsidian-bibliography-list {
   white-space: nowrap;
 }
 
+/* "Copy key" sits with the Article and Zotero links and looks like one. */
+.zotsidian-bibliography-links button.zotsidian-copy-key {
+  all: unset;
+  color: var(--link-color);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.zotsidian-bibliography-links button.zotsidian-copy-key:hover {
+  text-decoration: underline;
+}
+
+.zotsidian-bibliography-links button.zotsidian-copy-key:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
 /* Author-date and note styles list entries alphabetically, without numbers. */
 .zotsidian-bibliography-unnumbered .zotsidian-bibliography-entry {
   grid-template-columns: 1fr;

@@ -8,7 +8,7 @@ import { type ItemRef, itemId } from "./citations.ts";
 export async function copyItemKey(ref: ItemRef): Promise<void> {
   try {
     await navigator.clipboard.writeText(ref.key);
-    new Notice(`Copied Zotero item key ${ref.key}. Paste it into Zotero's citation search, such as Zotero → Add/Edit Citation in Google Docs.`);
+    new Notice(`Copied ${ref.key}. Paste it into Zotero → Add/Edit Citation.`);
   } catch {
     new Notice(`Could not copy to the clipboard. The Zotero item key is ${ref.key}.`, 10000);
   }

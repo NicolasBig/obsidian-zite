@@ -11,7 +11,7 @@ import {
   parseItemUri,
 } from "./citations.ts";
 import { ItemCache, type ItemState } from "./cache.ts";
-import { addCopyKeyItems } from "./copy.ts";
+import { addCopyKeyItems, copyItemKey } from "./copy.ts";
 import { articleLink } from "./csl.ts";
 import { type CitationFormat, type StyleCitation, bibliographyMarker, displayCitation } from "./display.ts";
 import { plainText } from "./zotero.ts";
@@ -143,6 +143,17 @@ export function renderBibliography(
       links.createEl("a", { text: "Article", href: article.href, title: article.title, cls: "external-link" });
     }
     links.createEl("a", { text: "Zotero", href: itemUri(ref), cls: "external-link zotsidian-zotero-link" });
+    // A button, not a link, so the click handler below that opens hrefs leaves it alone.
+    const copy = links.createEl("button", {
+      text: "Copy key",
+      cls: "zotsidian-copy-key",
+      attr: { type: "button", "aria-label": `Copy Zotero item key ${ref.key}` },
+    });
+    copy.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void copyItemKey(ref);
+    });
   });
   root.querySelectorAll("a").forEach((a) =>
     a.addEventListener("click", (e) => {
