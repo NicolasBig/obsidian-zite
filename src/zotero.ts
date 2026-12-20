@@ -4,7 +4,7 @@ import { TimeoutError, withTimeout } from "./timeout.ts";
 import { type CslItem, ZoteroError, type ZoteroItem } from "./csl.ts";
 import type { StyleCitation } from "./display.ts";
 import { type AnnotationData, type AnnotationInfo, toAnnotations } from "./annotations.ts";
-import { AnnotationIndex, type RawAnnotation } from "./annotationindex.ts";
+import type { CacheServer, Kind, RawItem } from "./zoterocache.ts";
 import { LocalTimeout, Router, type Target, WebPacer } from "./router.ts";
 import {
   type KeyAccess,
@@ -26,12 +26,6 @@ interface ApiItem {
   csljson?: string | CslItem | CslItem[];
   bib?: string;
   citation?: string;
-}
-
-/** An item from a library listing, with the time Zotero last changed it */
-export interface LibraryItem {
-  item: ZoteroItem;
-  dateModified: string;
 }
 
 const BASE = "http://localhost:23119/api";
@@ -78,14 +72,6 @@ export class ZoteroClient {
   private pacer = new WebPacer();
   /** What the current API key can read, looked up once per key */
   private keyAccess: { key: string; access: Promise<KeyAccess> } | null = null;
-  /** Each web attachment's parent item ("<library>:<key>"), so repeated highlight searches ask once */
-  private webParents = new Map<string, string | null>();
-  /** Highlights searched through the web API, which can't search annotation text itself */
-  private webAnnotations = new AnnotationIndex({
-    annotationVersions: (groupId, since) => this.annotationVersions(groupId, since),
-    annotationPage: (groupId, start, limit) => this.annotationPage(groupId, start, limit),
-    annotationItems: (groupId, keys) => this.annotationItems(groupId, keys),
-  });
   private keyListeners = new Set<() => void>();
   /** The key the last web request used, to notice a new value */
   private lastKey: string | null = null;
@@ -129,14 +115,13 @@ export class ZoteroClient {
     return () => this.keyListeners.delete(listener);
   }
 
-  /** Forgets the key lookup, web annotations and which API answered last, after a settings change. */
+  /** Forgets the key lookup and which API answered last, after a settings change. */
   reset(): void {
     this.keyAccess = null;
     this.lastKey = null;
     this.noteStyles.clear();
     this.webUserId = null;
     this.pacer.reset();
-    this.clearWebAnnotations();
     this.router.moveTo("local");
   }
 
@@ -283,7 +268,6 @@ export class ZoteroClient {
     this.lastKey = key;
     if (this.keyAccess?.key !== key) {
       // Another key may be another user: what was read with the old one doesn't carry over.
-      if (this.keyAccess) this.clearWebAnnotations();
       const access = this.pacer
         .wait()
         .then(() => this.sendWebRaw("/keys/current", {}, {}, key, false))
@@ -293,8 +277,6 @@ export class ZoteroClient {
         const parsed = parseKeyAccess(res.json);
         // A lookup overtaken by reset() or a newer key changes nothing here.
         if (this.keyAccess?.access !== access) return parsed;
-        // Only a different known user: the first lookup must not throw away the load that asked for it.
-        if (this.webUserId !== null && this.webUserId !== parsed.userId) this.clearWebAnnotations();
         this.webUserId = parsed.userId;
         return parsed;
       });
@@ -347,107 +329,82 @@ export class ZoteroClient {
   }
 
   /**
-   * The version of every top-level item in a library, keyed by item key, with the library's version.
-   * Returns null when nothing changed since sinceVersion.
+   * Reads for the search cache (see ZoteroCache), all from where requests go now: the app or the
+   * web, never both, so the versions it compares come from one Zotero.
    */
-  async versions(
-    groupId: string | null,
-    sinceVersion: number | null,
-  ): Promise<{ version: number | null; versions: Record<string, number> } | null> {
-    const res = await this.request(
-      `${this.libraryPath(groupId)}/items/top`,
-      { format: "versions" },
-      sinceVersion === null ? {} : { "If-Modified-Since-Version": String(sinceVersion) },
-    );
-    if (res.status === 304) return null;
-    const version = Number(header(res, "Last-Modified-Version"));
-    return { version: Number.isFinite(version) ? version : null, versions: res.json as Record<string, number> };
-  }
-
-  /** One page of a library's top-level items, with CSL-JSON, oldest first so pages stay stable as items are added. */
-  /** keys lists every item Zotero sent, including standalone notes and attachments left out of items. */
-  async topItems(
-    groupId: string | null,
-    start: number,
-    limit: number,
-  ): Promise<{ items: LibraryItem[]; keys: string[] }> {
-    const res = await this.request(
-      `${this.libraryPath(groupId)}/items/top`,
-      {
-        include: "data,csljson",
-        sort: "dateAdded",
-        direction: "asc",
-        start: String(start),
-        limit: String(limit),
-      },
-      {},
-      true,
-    );
-    const api = res.json as ApiItem[];
-    return { items: this.convertAll(api, groupId), keys: api.map((a) => a.key) };
-  }
-
-  /**
-   * Whether item versions change on local edits. From Zotero 10 they do; before that they are
-   * synced versions that only move when Zotero syncs.
-   */
-  server(): { id: string | null; localVersions: boolean; switches: number } {
-    // The web API's versions move on every synced change. Its own ID keeps the picker from reusing
-    // versions from the Zotero app, which count differently.
-    // Unknown (null) until the key's user is known, so the ID never changes from a placeholder.
-    if (this.target() === "web") {
-      return { id: this.webUserId === null ? null : `web:${this.webUserId}`, localVersions: true, switches: this.router.switches };
-    }
-    // Zotero before 10 sends no ID; "local" still tells it apart from the web.
-    // Until the app has answered, the ID is unknown (null), so it never changes from a placeholder.
+  cacheServer(): CacheServer {
+    const web = this.target() === "web";
+    const send = (path: string, params: Record<string, string>, headers: Record<string, string> = {}, slow = false) =>
+      web
+        ? this.sendWeb(path, params, headers, slow)
+        : this.sendLocal(path, params, headers, slow).catch((e: unknown) => {
+            // The app went away: let auto mode move to the web, whose switch syncs the cache again.
+            if (e instanceof LocalTimeout || (e instanceof ZoteroError && e.kind === "unreachable")) {
+              this.router.ping().catch(() => {});
+            }
+            throw e;
+          });
+    const query = (groupId: string | null, kind: Kind): [string, Record<string, string>] => {
+      const lib = this.libraryPath(groupId);
+      if (kind === "papers") return [`${lib}/items/top`, {}];
+      // By type, as an attachment's key also brings back its annotations (the search includes children).
+      return [`${lib}/items`, { itemType: kind === "highlights" ? "annotation" : "attachment" }];
+    };
+    const include = (kind: Kind) => (kind === "papers" ? "data,csljson" : "data");
     return {
-      id: this.serverId ?? (this.zoteroVersion ? "local" : null),
-      localVersions: parseInt(this.zoteroVersion, 10) >= 10,
-      switches: this.router.switches,
+      web,
+      appFirst: this.options.getSource() === "auto",
+      // The web API takes at most 50 keys a request.
+      batch: web ? 50 : 200,
+      pageSize: web ? 100 : 1000,
+      // Zotero before 10 sends no ID; "local" still tells it apart from the web. Null until known.
+      id: () => (web ? (this.webUserId === null ? null : `web:${this.webUserId}`) : (this.serverId ?? (this.zoteroVersion ? "local" : null))),
+      inUse: () => (this.target() === "web") === web,
+      localVersions: () => web || parseInt(this.zoteroVersion, 10) >= 10,
+      groups: () => this.readGroups(web, async (path, params) => (await send(path, params)).json as unknown),
+      versions: async (groupId, kind, since) => {
+        const [path, params] = query(groupId, kind);
+        const res = await send(
+          path,
+          { ...params, format: "versions" },
+          since === null ? {} : { "If-Modified-Since-Version": String(since) },
+        );
+        if (res.status === 304) return null;
+        const version = Number(header(res, "Last-Modified-Version"));
+        return { version: Number.isFinite(version) ? version : null, versions: res.json as Record<string, number> };
+      },
+      items: async (groupId, kind, keys) => {
+        const [path, params] = query(groupId, kind);
+        const res = await send(path, { ...params, itemKey: keys.join(","), include: include(kind), limit: String(keys.length) }, {}, true);
+        return (res.json as ApiItem[]).map(rawItem);
+      },
+      page: async (groupId, kind, start, limit) => {
+        const [path, params] = query(groupId, kind);
+        const res = await send(
+          path,
+          { ...params, include: include(kind), sort: "dateModified", direction: "desc", start: String(start), limit: String(limit) },
+          {},
+          true,
+        );
+        return (res.json as ApiItem[]).map(rawItem);
+      },
+      recent: async (groupId, kind, limit) => {
+        const [path, params] = query(groupId, kind);
+        const res = await send(path, { ...params, include: include(kind), sort: "dateModified", direction: "desc", limit: String(limit) });
+        return (res.json as ApiItem[]).map(rawItem);
+      },
     };
   }
 
-  /** The most recently modified top-level items, newest first. */
-  async recentItems(groupId: string | null, limit: number): Promise<LibraryItem[]> {
-    const res = await this.request(`${this.libraryPath(groupId)}/items/top`, {
-      include: "data,csljson",
-      sort: "dateModified",
-      direction: "desc",
-      limit: String(limit),
-    });
-    return this.convertAll(res.json as ApiItem[], groupId);
-  }
-
-  /** Items by key with CSL-JSON but no formatted entry, which is cheaper than fetch(). */
-  async items(groupId: string | null, keys: string[]): Promise<LibraryItem[]> {
-    const out: LibraryItem[] = [];
-    for (let i = 0; i < keys.length; i += 50) {
-      const chunk = keys.slice(i, i + 50);
-      const res = await this.request(`${this.libraryPath(groupId)}/items`, {
-        itemKey: chunk.join(","),
-        include: "data,csljson",
-        limit: String(chunk.length),
-      });
-      out.push(...this.convertAll(res.json as ApiItem[], groupId));
-    }
-    return out;
-  }
-
-  private convertAll(api: ApiItem[], groupId: string | null): LibraryItem[] {
-    const out: LibraryItem[] = [];
-    for (const a of api) {
-      const item = this.convert(a, groupId);
-      if (item) out.push({ item, dateModified: a.data.dateModified ?? "" });
-    }
-    return out;
-  }
-
-  async groups(): Promise<{ id: string; name: string }[]> {
+  private async readGroups(
+    web: boolean,
+    get: (path: string, params: Record<string, string>) => Promise<unknown>,
+  ): Promise<{ id: string; name: string }[]> {
     const groups: { id: string; name: string }[] = [];
     const seen = new Set<string>();
     // The web API sends at most 100 a page, so page until a page brings nothing new.
     for (let start = 0; ; ) {
-      const page = (await this.get("/users/0/groups", { start: String(start), limit: "100" })) as unknown as {
+      const page = (await get("/users/0/groups", { start: String(start), limit: "100" })) as {
         id: number;
         data: { name: string };
       }[];
@@ -462,7 +419,7 @@ export class ZoteroClient {
       start += page.length;
     }
     // The web API lists every group the user is in, but a key may read only some of them.
-    if (this.target() !== "web") return groups;
+    if (!web) return groups;
     const key = this.options.getApiKey();
     if (!key) return groups;
     const access = await this.access(key);
@@ -489,131 +446,27 @@ export class ZoteroClient {
     return out;
   }
 
-  /** Annotations whose text or comment contains every word of the query, in one library. */
-  searchAnnotations(groupId: string | null, query: string, limit: number): Promise<AnnotationInfo[]> {
-    const params = {
-      itemType: "annotation",
-      q: query,
-      // Searches fields, tags, notes and annotation text and comments, but not full text. Only the
-      // local API has this mode; the web searches a downloaded copy instead.
-      qmode: "fields",
-      include: "data",
-      limit: String(limit),
-    };
-    return this.router.route(
-      async () => {
-        const res = await this.sendLocal(`${this.libraryPath(groupId)}/items`, params, {}, false);
-        return this.withParents(groupId, res.json as ApiItem[]);
-      },
-      async () => {
-        if (this.target() !== "web") {
-          // Falling back: make sure the web answers at all, then move now, as the search can take
-          // minutes and the app may be back by its end.
-          await this.sendWeb("/users/0/items/top", { limit: "1" }, {}, false);
-          this.router.moveTo("web");
-        }
-        return this.searchWebAnnotations(groupId, query, limit);
-      },
-    );
-  }
-
-  /** Stops background work (a highlight download) and drops listeners, when the plugin unloads. */
+  /** Drops listeners, when the plugin unloads. */
   destroy(): void {
-    this.webAnnotations.destroy();
-    this.webParents.clear();
     this.keyListeners.clear();
   }
 
-  /** Hears when a download of annotations from the web gets further or ends. */
-  onAnnotationProgress(listener: () => void): () => void {
-    return this.webAnnotations.onProgress(listener);
-  }
-
-  /** How far the first download of annotations from the web has got, or null if none is under way. */
-  annotationLoading(): { loaded: number; total: number | null } | null {
-    return this.webAnnotations.loading();
-  }
-
-  /** The web API doesn't search annotation text, so search a copy of every annotation here. */
-  private async searchWebAnnotations(groupId: string | null, query: string, limit: number): Promise<AnnotationInfo[]> {
-    return this.withParents(groupId, await this.webAnnotations.search(groupId, query, limit), true);
-  }
-
-  private async annotationVersions(
-    groupId: string | null,
-    sinceVersion: number | null,
-  ): Promise<{ version: number | null; versions: Record<string, number> } | null> {
-    // Always the web API, even if auto mode moves back to the app meanwhile: this index holds web versions.
-    const res = await this.sendWeb(
-      `${this.libraryPath(groupId)}/items`,
-      { itemType: "annotation", format: "versions" },
-      sinceVersion === null ? {} : { "If-Modified-Since-Version": String(sinceVersion) },
-      false,
-    );
-    if (res.status === 304) return null;
-    const version = Number(header(res, "Last-Modified-Version"));
-    return { version: Number.isFinite(version) ? version : null, versions: res.json as Record<string, number> };
-  }
-
-  private async annotationPage(groupId: string | null, start: number, limit: number): Promise<RawAnnotation[]> {
-    const res = await this.sendWeb(
-      `${this.libraryPath(groupId)}/items`,
-      { itemType: "annotation", include: "data", start: String(start), limit: String(limit) },
-      {},
-      true,
-    );
-    return (res.json as ApiItem[]).filter((a) => a.data.itemType === "annotation");
-  }
-
-  private async annotationItems(groupId: string | null, keys: string[]): Promise<RawAnnotation[]> {
-    const out: RawAnnotation[] = [];
-    for (let i = 0; i < keys.length; i += 50) {
-      const chunk = keys.slice(i, i + 50);
-      const res = await this.sendWeb(
-        `${this.libraryPath(groupId)}/items`,
-        { itemKey: chunk.join(","), itemType: "annotation", include: "data", limit: String(chunk.length) },
-        {},
-        false,
-      );
-      out.push(...(res.json as ApiItem[]).filter((a) => a.data.itemType === "annotation"));
-    }
-    return out;
-  }
-
   /** An annotation's parentItem is its file; that file's parentItem is the item it belongs to. */
-  /** viaWeb sends the lookups to the web API whatever the target, as for annotations found there. */
-  private clearWebAnnotations(): void {
-    this.webAnnotations.clear();
-    this.webParents.clear();
-  }
-
-  private async withParents(groupId: string | null, api: RawAnnotation[], viaWeb = false): Promise<AnnotationInfo[]> {
+  private async withParents(groupId: string | null, api: ApiItem[]): Promise<AnnotationInfo[]> {
     const annotations = api.filter((a) => a.data.itemType === "annotation" && a.data.parentItem);
-    const lib = groupId ?? "user";
     const parents = new Map<string, string | null>();
-    if (viaWeb) {
-      for (const a of annotations) {
-        const known = this.webParents.get(`${lib}:${a.data.parentItem!}`);
-        if (known !== undefined) parents.set(a.data.parentItem!, known);
-      }
-    }
-    const files = [...new Set(annotations.map((a) => a.data.parentItem!))].filter((f) => !parents.has(f));
+    const files = [...new Set(annotations.map((a) => a.data.parentItem!))];
     for (let i = 0; i < files.length; i += 50) {
       const chunk = files.slice(i, i + 50);
-      const params = {
+      const res = await this.get(`${this.libraryPath(groupId)}/items`, {
         itemKey: chunk.join(","),
         // An attachment's key also brings back its annotations (the search includes children), which
         // would crowd the attachment out of the limit.
         itemType: "attachment",
         include: "data",
         limit: String(chunk.length),
-      };
-      const path = `${this.libraryPath(groupId)}/items`;
-      const res = viaWeb ? ((await this.sendWeb(path, params, {}, false)).json as ApiItem[]) : await this.get(path, params);
-      for (const f of res) {
-        parents.set(f.key, f.data.parentItem ?? null);
-        if (viaWeb) this.webParents.set(`${lib}:${f.key}`, f.data.parentItem ?? null);
-      }
+      });
+      for (const f of res) parents.set(f.key, f.data.parentItem ?? null);
     }
     return toAnnotations(groupId, annotations, parents);
   }
@@ -674,6 +527,20 @@ export class ZoteroClient {
     }
     return out;
   }
+}
+
+/** An item for the search cache, with its CSL-JSON parsed. */
+function rawItem(api: ApiItem): RawItem {
+  let csl = api.csljson;
+  if (typeof csl === "string") {
+    try {
+      csl = JSON.parse(csl) as CslItem | CslItem[];
+    } catch {
+      csl = undefined;
+    }
+  }
+  if (Array.isArray(csl)) csl = csl[0];
+  return { key: api.key, version: api.version ?? 0, data: api.data, csljson: csl };
 }
 
 /** The app's library versions mean nothing to the web API, so a request sent there asks unconditionally. */

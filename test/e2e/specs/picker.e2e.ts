@@ -54,7 +54,7 @@ describe("Citation picker", function () {
     expect(await noteText()).toContain("(zotero://select/groups/4711/items/VASWANI7)");
   });
 
-  it("searches highlights through Zotero and cites the highlight", async function () {
+  it("searches highlights in the cache and cites the highlight", async function () {
     await pickerIn("insert-annotation-citation");
     await browser.keys("evoformer");
     await browser.waitUntil(async () => (await suggestions()).length > 0, { timeoutMsg: "no highlight suggestions" });
@@ -62,12 +62,8 @@ describe("Citation picker", function () {
     await browser.keys("Enter");
     await browser.waitUntil(async () => (await noteText()).includes("zotero://"));
     expect(await noteText()).toContain("(zotero://select/library/items/JUMPER21?annotation=HLFOLD02)");
-    // Zotero searched each library once for the finished query, not once per keystroke.
-    const searches = fakeZotero().requests.filter((r) => r.params.itemType === "annotation");
-    expect(searches.map((r) => `${r.path} ${r.params.q}`).sort()).toEqual([
-      "/api/groups/4711/items evoformer",
-      "/api/users/0/items evoformer",
-    ]);
+    // Searched here, from the cache: Zotero was never asked to search.
+    expect(fakeZotero().requests.filter((r) => r.params.q !== undefined)).toEqual([]);
   });
 
   it("says when nothing matches", async function () {

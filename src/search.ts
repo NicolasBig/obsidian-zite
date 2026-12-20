@@ -36,7 +36,7 @@ export function tokens(query: string): string[] {
   return folded ? [...new Set(folded.split(" "))] : [];
 }
 
-export function toEntry(item: ZoteroItem, libraryName: string | null, dateModified = ""): PickerEntry {
+export function toEntry(item: Pick<ZoteroItem, "ref" | "csl">, libraryName: string | null, dateModified = ""): PickerEntry {
   const { csl } = item;
   const titleSegments = parseRichText(csl.title ?? "");
   const title = titleSegments.map((seg) => seg.text).join("") || "Untitled";

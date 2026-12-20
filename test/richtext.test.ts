@@ -95,7 +95,7 @@ test("highlight runs split across formatted parts", () => {
 
 function entryFor(csl: Record<string, unknown>) {
   return toEntry(
-    { ref: { groupId: null, key: "AAAAAAAA" }, libraryPath: "users/1", csl: { id: "A", ...csl }, bibHtml: "", itemType: "journalArticle" },
+    { ref: { groupId: null, key: "AAAAAAAA" }, csl: { id: "A", ...csl } },
     null,
   );
 }

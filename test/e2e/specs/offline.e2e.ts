@@ -41,13 +41,15 @@ describe("Zotero closed", function () {
     expect(await bibliographies("reading")).toHaveLength(1);
   });
 
-  it("explains in the picker when Zotero can't be reached", async function () {
+  it("searches the saved copy in the picker while Zotero can't be reached, and says why", async function () {
     fakeZotero().online = false;
     await browser.executeObsidian(({ app }) => (app as any).plugins.plugins.zite.library.reload().catch(() => {}));
     await obsidianPage.openFile("Draft.md");
     await browser.executeObsidianCommand("zite:insert-citation");
     await $(".prompt-input").waitForDisplayed();
     await browser.keys("alphafold");
+    await browser.waitUntil(async () => (await $$(".suggestion-item")).length > 0, { timeoutMsg: "the saved copy wasn't searched" });
+    await browser.keys(" qwertyuiop");
     await browser.waitUntil(
       async () => ((await browser.execute(() => document.querySelector(".suggestion-empty")?.textContent)) ?? "").includes("Could not reach Zotero"),
       { timeoutMsg: "the picker never said Zotero is unreachable" },

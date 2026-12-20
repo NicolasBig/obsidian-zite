@@ -10,6 +10,7 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 - Zite can read your synced library from zotero.org when the Zotero app isn't running. Add a read-only Zotero API key in the new **Zotero connection** settings; Obsidian keeps it in its secret storage. "Zotero web" shows in the status bar while Zite reads from the web, and it goes back to the app once it's open. **Read Zotero from** can also be set to the app only or the web only. ([#34])
 - **Sign in with Zotero** in Zite's settings creates that read-only key for you: approve Zite on zotero.org and the browser hands the key back to Obsidian, with nothing to copy or paste. ([#36])
+- Both pickers search a copy of your libraries kept on this device, so results show as you type even with a big library or while Zotero is closed, and a restart doesn't load everything again. Zite fills it from the Zotero app in seconds (from zotero.org if the app has never run), then fetches only what changed. Highlight search now also matches the highlight's tags and the paper's title, authors and journal. **Reload citations from Zotero** clears and refills it. ([#39])
 
 ### Fixed
 
@@ -97,6 +98,7 @@ These matter only if you installed a development build.
 [#30]: https://github.com/jowch/Zite/pull/30
 [#31]: https://github.com/jowch/Zite/pull/31
 [#33]: https://github.com/jowch/Zite/pull/33
+[#39]: https://github.com/jowch/Zite/pull/39
 [#36]: https://github.com/jowch/Zite/pull/36
 [#34]: https://github.com/jowch/Zite/pull/34
 [#37]: https://github.com/jowch/Zite/pull/37

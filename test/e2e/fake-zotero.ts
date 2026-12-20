@@ -3,8 +3,8 @@
  * the shapes Zotero 10 sends. It runs in the WebdriverIO worker, so specs can read its request log
  * and switch it off and on directly.
  *
- * Covered: the endpoints src/zotero.ts calls (items/top with format=versions and
- * If-Modified-Since-Version, items by key, annotation search, groups) and the include= parts it
+ * Covered: the endpoints src/zotero.ts calls (items and items/top, by type, with format=versions
+ * and If-Modified-Since-Version; items by key; annotation search; groups) and the include= parts it
  * asks for (data, csljson, bib, citation) in two styles, Nature (numeric) and APA (author-date).
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -111,6 +111,7 @@ export class FakeZotero {
     let list = this.items.filter((i) => i.groupId === groupId);
     if (m[2]) list = list.filter((i) => !i.parentItem);
 
+    if (params.itemType) list = list.filter((i) => i.itemType === params.itemType);
     if (params.format === "versions") {
       const since = Number(headers["if-modified-since-version"]);
       if (Number.isFinite(since) && since >= this.libraryVersion) return { status: 304 };
@@ -122,7 +123,6 @@ export class FakeZotero {
       // Like Zotero, asking for an attachment by key also brings back its children.
       list = list.filter((i) => keys.has(i.key) || (i.parentItem !== undefined && keys.has(i.parentItem)));
     }
-    if (params.itemType) list = list.filter((i) => i.itemType === params.itemType);
     if (params.q) {
       const words = params.q.toLowerCase().split(/\s+/).filter(Boolean);
       list = list.filter((i) => {
