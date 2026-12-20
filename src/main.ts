@@ -22,6 +22,7 @@ import {
   indexCitations,
   itemId,
   lastContentLine,
+  parseItemUri,
 } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import type { AnnotationInfo } from "./annotations.ts";
@@ -87,6 +88,24 @@ const SIGN_IN_SECRET = "zite-zotero-key";
 const LOCAL_PROBE_MS = 15 * 1000;
 
 export default class ZitePlugin extends Plugin {
+  /**
+   * For other plugins, such as Sciences slide deck: the CSL-JSON of cited items, keyed by the
+   * zotero://select URI they are cited with. Items Zotero can't give are left out.
+   */
+  api = {
+    csl: async (uris: string[]): Promise<Map<string, unknown>> => {
+      const refs = uris.map(parseItemUri).filter((r): r is NonNullable<typeof r> => r !== null);
+      await this.cache.load(refs).catch(() => {});
+      const out = new Map<string, unknown>();
+      for (const uri of uris) {
+        const ref = parseItemUri(uri);
+        const item = ref && this.cache.get(ref);
+        if (item) out.set(uri, item.csl);
+      }
+      return out;
+    },
+  };
+
   settings: ZiteSettings = DEFAULT_SETTINGS;
   client!: ZoteroClient;
   cache!: ItemCache;
