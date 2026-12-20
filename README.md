@@ -4,6 +4,8 @@
 
 <h1 align="center">Zite</h1>
 
+> **Fork.** This is NicolasBig's fork of [jowch/Zite](https://github.com/jowch/Zite) by Jonathan Chen, under the same MIT License. It adds three fixes: no doubled reference number with styles such as Nucleic Acids Research, the References list placed under the note's own heading, and cited items no longer crowded out by their files and highlights. Everything below is the original README.
+
 <p align="center">Zotero citations you can copy into Google Docs or Word.</p>
 
 Draft in Obsidian, cite as you write, and hand the draft to Google Docs or Word with live Zotero citations. Zite searches your Zotero libraries from inside a note, shows citations as numbered references with a bibliography, and copies the note so Zotero can format and renumber everything in the document. It talks to Zotero directly, so it needs no Better BibTeX, no `.bib` export and no citekeys.

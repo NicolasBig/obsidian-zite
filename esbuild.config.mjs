@@ -23,6 +23,8 @@ const prod = process.argv[2] === "production";
 const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
+  // MIT asks that the notice travel with every copy, and the release ships main.js alone.
+  banner: { js: "/*! Zite, MIT License. Copyright (c) 2026 Jonathan Chen. Fork by NicolasBig: https://github.com/NicolasBig/obsidian-zite */" },
   external: [
     "obsidian",
     "electron",
