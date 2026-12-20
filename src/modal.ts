@@ -60,6 +60,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
     private index: ZoteroCache,
     private editor: Editor,
     private mode: PickerMode,
+    private onInsert?: () => void,
   ) {
     super(app);
     this.emptyStateText = HINT[mode];
@@ -194,6 +195,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
     const before = this.editor.getLine(cursor.line).slice(0, cursor.ch);
     const prefix = before.length && !/\s$/.test(before) ? " " : "";
     this.editor.replaceSelection(prefix + link);
+    this.onInsert?.();
   }
 }
 

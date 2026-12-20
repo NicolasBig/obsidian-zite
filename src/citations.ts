@@ -181,3 +181,19 @@ export function lastContentLine(text: string): number {
   const trimmed = text.trimEnd();
   return trimmed ? trimmed.split("\n").length - 1 : -1;
 }
+
+/**
+ * The 0-based line of the last Markdown heading that reads `heading` (case ignored), outside code
+ * fences, or -1. When the note has one, the bibliography goes right under it.
+ */
+export function bibliographyHeadingLine(text: string, heading: string): number {
+  const want = heading.trim().toLowerCase();
+  if (!want) return -1;
+  let found = -1;
+  let fence = false;
+  text.split("\n").forEach((line, i) => {
+    if (/^\s*(?:```|~~~)/.test(line)) fence = !fence;
+    else if (!fence && /^#{1,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(line)?.[1].toLowerCase() === want) found = i;
+  });
+  return found;
+}

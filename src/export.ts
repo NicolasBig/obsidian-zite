@@ -1,6 +1,6 @@
 import { App, Component, MarkdownRenderer, TFile, normalizePath } from "obsidian";
 import { type AnnotationInfo, annotationRef, linkPage } from "./annotations.ts";
-import { type ItemRef, indexCitations } from "./citations.ts";
+import { type ItemRef, bibliographyHeadingLine, indexCitations } from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import { buildSlice } from "./docsclip.ts";
 import { noteBlocks } from "./docsblocks.ts";
@@ -136,7 +136,9 @@ export async function buildTransferDocument(
     bodyHtml: replaceTokens(note.container.innerHTML, note.tokens.fields),
     hasCitations: note.hasItems,
     includeBibliography: options.includeBibliography,
-    bibliographyHeading: options.bibliographyHeading,
+    // A note with its own References heading already exports it.
+    bibliographyHeading:
+      bibliographyHeadingLine(note.text, options.bibliographyHeading) >= 0 ? "" : options.bibliographyHeading,
     styleId: options.styleId,
     zoteroVersion: options.zoteroVersion(),
   });

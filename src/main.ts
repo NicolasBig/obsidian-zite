@@ -1,5 +1,6 @@
 import {
   App,
+  type Editor,
   type MarkdownPostProcessorContext,
   MarkdownView,
   Notice,
@@ -14,7 +15,14 @@ import {
   setTooltip,
 } from "obsidian";
 import type { EditorView } from "@codemirror/view";
-import { type CitationIndex, citationLinkAt, indexCitations, itemId, lastContentLine } from "./citations.ts";
+import {
+  type CitationIndex,
+  bibliographyHeadingLine,
+  citationLinkAt,
+  indexCitations,
+  itemId,
+  lastContentLine,
+} from "./citations.ts";
 import { ItemCache } from "./cache.ts";
 import type { AnnotationInfo } from "./annotations.ts";
 import { readCrop, zoteroDataDir } from "./images.ts";
@@ -137,13 +145,16 @@ export default class ZitePlugin extends Plugin {
     this.addCommand({
       id: "insert-citation",
       name: "Cite (insert citation)",
-      editorCallback: (editor) => new CitationModal(this.app, this.library, editor, "items").open(),
+      editorCallback: (editor) =>
+        new CitationModal(this.app, this.library, editor, "items", () => this.addBibliographyHeading(editor)).open(),
     });
     this.addCommand({
       id: "insert-annotation-citation",
       name: "Cite highlight (insert citation of a Zotero annotation)",
       editorCallback: (editor) =>
-        new CitationModal(this.app, this.library, editor, "annotations").open(),
+        new CitationModal(this.app, this.library, editor, "annotations", () =>
+          this.addBibliographyHeading(editor),
+        ).open(),
     });
     this.addCommand({
       id: "copy-google-docs",
@@ -377,6 +388,16 @@ export default class ZitePlugin extends Plugin {
     }
   }
 
+  /** Ends the note with a real heading for the References list, unless it already has one. */
+  private addBibliographyHeading(editor: Editor): void {
+    const heading = this.settings.bibliographyHeading.trim();
+    const text = editor.getValue();
+    if (!heading || bibliographyHeadingLine(text, heading) >= 0) return;
+    const gap = text.endsWith("\n\n") ? "" : text.endsWith("\n") ? "\n" : "\n\n";
+    const last = editor.lastLine();
+    editor.replaceRange(`${gap}## ${heading}\n`, { line: last, ch: editor.getLine(last).length });
+  }
+
   private indexFor(text: string): CitationIndex {
     if (this.lastIndex?.text !== text) this.lastIndex = { text, index: indexCitations(text) };
     return this.lastIndex.index;
@@ -400,12 +421,15 @@ export default class ZitePlugin extends Plugin {
     if (previous !== undefined && previous !== order) this.scheduleReadingRerender();
     if (hasCitations) processReadingSection(el, index, this.cache, this.settings.citationFormat, this.annotationView);
 
-    if (index.items.length && isLastSection(info)) {
+    // A heading of the note that reads like the setting holds the list; otherwise it goes last.
+    const own = bibliographyHeadingLine(info.text, this.settings.bibliographyHeading);
+    const holds = own >= 0 ? info.lineStart <= own && own <= info.lineEnd : isLastSection(info);
+    if (index.items.length && holds) {
       this.cache.request(index.items);
       const bibliography = renderBibliography(
         index,
         this.cache,
-        this.settings.bibliographyHeading,
+        own >= 0 ? "" : this.settings.bibliographyHeading,
         this.settings.citationFormat,
       );
       el.appendChild(bibliography);

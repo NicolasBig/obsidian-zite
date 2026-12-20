@@ -501,7 +501,9 @@ export class ZoteroClient {
         const chunk = keys.slice(i, i + 50);
         const style = this.getStyle();
         const res = await this.request(
-          `${this.libraryPath(groupId)}/items`,
+          // Zotero's app also returns the children (files, highlights) of the keys asked for, which
+          // can crowd a cited item out of the limit. Cited items are top-level, so ask for those only.
+          `${this.libraryPath(groupId)}/items/top`,
           {
             itemKey: chunk.join(","),
             // The in-text citation comes along so switching citation display needs no refetch.
@@ -566,11 +568,14 @@ function header(res: RequestUrlResponse, name: string): string | undefined {
 }
 
 /** Keeps the entry text and drops the style's own number, which assumes a one-item bibliography. */
-function cleanBib(html: string): string {
+export function cleanBib(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll(".csl-left-margin, .Z3988").forEach((el) => el.remove());
   const entry = doc.querySelector(".csl-right-inline") ?? doc.querySelector(".csl-entry");
-  return (entry?.innerHTML ?? "").trim();
+  // Styles without second-field-align (Nucleic Acids Research, among others) put the number in
+  // the entry text itself, so there is no left margin to drop. Each item is formatted on its own,
+  // so that number is always 1.
+  return (entry?.innerHTML ?? "").trim().replace(/^(?:1\.|\[1\]|\(1\))\s*/, "");
 }
 
 /** A one-item citation as plain text. Note styles wrap it in a list, which textContent drops. */

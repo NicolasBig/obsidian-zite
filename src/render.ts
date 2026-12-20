@@ -1,4 +1,4 @@
-import { Prec, RangeSetBuilder, StateEffect, StateField, EditorState, Transaction } from "@codemirror/state";
+import { type Range, Prec, StateEffect, StateField, EditorState, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { Menu, editorLivePreviewField, sanitizeHTMLToDom, setTooltip } from "obsidian";
 import {
@@ -11,6 +11,7 @@ import {
   itemUri,
   parseCitationUri,
   parseItemUri,
+  bibliographyHeadingLine,
 } from "./citations.ts";
 import { type AnnotationInfo, annotationRef, annotationSummary, hasImage, linkPage } from "./annotations.ts";
 import { ItemCache, type ItemState } from "./cache.ts";
@@ -290,7 +291,8 @@ export function renderBibliography(
   format: CitationFormat,
 ): HTMLElement {
   const root = createDiv({ cls: "zite-bibliography" });
-  root.createDiv({ cls: "zite-bibliography-heading", text: heading });
+  // Empty when the note has its own heading for the list, which then sits right under it.
+  if (heading) root.createDiv({ cls: "zite-bibliography-heading", text: heading });
   const errors = new Set(index.items.map((r) => cache.error(r)).filter((e): e is string => e !== undefined));
   errors.forEach((text) => root.createDiv({ cls: "zite-bibliography-error", text }));
   const fallback = fallbackTexts(index);
@@ -481,30 +483,32 @@ export function livePreviewExtension(
     cache.request(index.items);
     const fmt = format();
     const order = index.items.map(itemId).join(",");
-    const builder = new RangeSetBuilder<Decoration>();
+    const ranges: Range<Decoration>[] = [];
     const sel = state.selection.ranges;
     for (const group of index.groups) {
       const touched = sel.some((r) => r.from <= group.to && r.to >= group.from);
       if (touched) continue;
       const links = group.links.map((l) => `${itemId(l.item)}|${l.annotation ?? ""}|${l.text}`).join(";");
       const key = `${links}#${order}#${cache.version}#${annotations.cache.version}#${annotations.showPages()}#${fmt}`;
-      builder.add(
-        group.from,
-        group.to,
-        Decoration.replace({ widget: new CitationWidget(group, index, cache, fmt, annotations, key) }),
+      ranges.push(
+        Decoration.replace({ widget: new CitationWidget(group, index, cache, fmt, annotations, key) }).range(
+          group.from,
+          group.to,
+        ),
       );
     }
-    const end = state.doc.length;
-    builder.add(
-      end,
-      end,
+    const own = bibliographyHeadingLine(state.doc.toString(), heading());
+    const end = own >= 0 ? state.doc.line(own + 1).to : state.doc.length;
+    const shown = own >= 0 ? "" : heading();
+    // The list may sit under a heading above later citations, so let Decoration.set sort them.
+    ranges.push(
       Decoration.widget({
-        widget: new BibliographyWidget(index, cache, heading(), fmt, `${order}#${cache.version}#${heading()}#${fmt}`),
+        widget: new BibliographyWidget(index, cache, shown, fmt, `${order}#${cache.version}#${shown}#${fmt}`),
         block: true,
         side: 1,
-      }),
+      }).range(end),
     );
-    return builder.finish();
+    return Decoration.set(ranges, true);
   };
 
   const indexFor = (state: EditorState): CitationIndex | null =>
