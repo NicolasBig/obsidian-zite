@@ -1,5 +1,6 @@
 import { type CitationIndex, bibliographyHeadingLine, indexCitations, itemId } from "./citations.ts";
 import type { ItemCache } from "./cache.ts";
+import { articleLink } from "./csl.ts";
 import { type CitationFormat, type StyleCitation, bibliographyMarker, displayCitation } from "./display.ts";
 
 /**
@@ -15,6 +16,10 @@ const REFS_CLOSE = "<!--/zite-refs-->";
 
 /** encodeURIComponent leaves "-", and "--" may not appear inside an HTML comment. */
 const encode = (s: string) => encodeURIComponent(s).replace(/-/g, "%2D");
+
+/** A URL as a Markdown link target: parentheses and spaces would end it early. */
+const TARGET_ESCAPES: Record<string, string> = { " ": "%20", "(": "%28", ")": "%29" };
+export const linkTarget = (url: string) => url.replace(/[ ()]/g, (c) => TARGET_ESCAPES[c]);
 
 export interface TextChange {
   from: number;
@@ -64,7 +69,10 @@ export function freezeChanges(text: string, cache: ItemCache, format: CitationFo
   const entries = index.items.map((ref, i) => {
     const item = cache.get(ref);
     const body = item?.bibHtml ? bibMarkdown(item.bibHtml) : (index.groups.flatMap((g) => g.links).find((l) => itemId(l.item) === itemId(ref))?.text ?? ref.key);
-    return marker ? `${i + 1}. ${body}` : body;
+    // The same Article link as the drawn list, written out so it works without Zite or Zotero.
+    const article = item ? articleLink(item.csl) : null;
+    const line = article ? `${body} [Article](${linkTarget(article.href)})` : body;
+    return marker ? `${i + 1}. ${line}` : line;
   });
   if (!marker) entries.sort((a, b) => a.localeCompare(b));
   const list = `${REFS_OPEN}\n\n${entries.join(marker ? "\n" : "\n\n")}\n\n${REFS_CLOSE}`;

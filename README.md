@@ -4,7 +4,7 @@
 
 <h1 align="center">Zite+</h1>
 
-> **Zite+ is a fork.** This is NicolasBig's fork of [jowch/Zite](https://github.com/jowch/Zite) by Jonathan Chen, under the same MIT License. It adds: no doubled reference number with styles such as Nucleic Acids Research; the References list placed under the note's own heading and drawn as plain note text; cited items no longer crowded out by their files and highlights; the same hover card for every citation; several references cited at once from the Cite picker (Shift+Enter or the + button); and two copies of the whole list, as plain text or as citations that another note draws as the same list; and a command that converts a note's citations and References list to plain text for PDF or other exports, with a second command that brings the links back. Everything below is the original README.
+> **Zite+ is a fork.** This is NicolasBig's fork of [jowch/Zite](https://github.com/jowch/Zite) by Jonathan Chen, under the same MIT License. It adds: no doubled reference number with styles such as Nucleic Acids Research; the References list placed under the note's own heading and drawn as plain note text; cited items no longer crowded out by their files and highlights; the same hover card for every citation; several references cited at once from the Cite picker (Shift+Enter or the + button); and two copies of the whole list, as plain text or as citations that another note draws as the same list; and a command that converts a note's citations and References list to plain text for PDF or other exports, each reference keeping its Article link, with a second command that brings the links back. Everything below is the original README.
 
 <p align="center">Zotero citations you can copy into Google Docs or Word.</p>
 
