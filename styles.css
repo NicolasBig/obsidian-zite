@@ -169,6 +169,14 @@ ol.zite-bibliography-list {
 
 .zite-search-box input {
   flex: 1;
+
+  /* Room for Obsidian's clear button, moved left of the + below. */
+  padding-right: 88px;
+}
+
+/* Obsidian places its clear button absolutely at the field's right edge, over the + button. */
+.zite-search-box .search-input-clear-button {
+  right: 56px;
 }
 
 .zite-add-button {

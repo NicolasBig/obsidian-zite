@@ -1,7 +1,7 @@
 {
   "id": "zite-plus",
   "name": "Zite+",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minAppVersion": "1.15.0",
   "description": "Zotero citations you can copy into Google Docs or Word. Fork of Zite with several citations at once, a plain References list and its copies.",
   "author": "Jonathan Chen",
