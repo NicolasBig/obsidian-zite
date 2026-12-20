@@ -10,6 +10,7 @@ import {
   type SettingDefinitionItem,
   TFile,
   type TextComponent,
+  requestUrl,
   setTooltip,
 } from "obsidian";
 import type { EditorView } from "@codemirror/view";
@@ -35,7 +36,8 @@ import {
 } from "./render.ts";
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
-import { ZOTERO_SOURCES, type ZoteroSource, isZoteroSource } from "./webapi.ts";
+import { WEB_BASE, ZOTERO_SOURCES, type ZoteroSource, isZoteroSource } from "./webapi.ts";
+import { ACCESS_URL, CALLBACK_ACTION, REQUEST_URL, authHeader, authorizeUrl, parseForm } from "./oauth.ts";
 
 interface ZiteSettings {
   style: string;
@@ -67,6 +69,9 @@ const DEFAULT_SETTINGS: ZiteSettings = {
   apiKeySecret: "",
 };
 
+/** Where Sign in with Zotero keeps the key in Obsidian's secret storage */
+const SIGN_IN_SECRET = "zite-zotero-key";
+
 /** How often auto mode looks for the Zotero app while it reads from the web, or retries warming it up */
 const LOCAL_PROBE_MS = 15 * 1000;
 
@@ -87,6 +92,9 @@ export default class ZitePlugin extends Plugin {
   private rerenderTimer: number | null = null;
   /** Reading view calls the post-processor once per section with the same note text */
   private lastIndex: { text: string; index: CitationIndex } | null = null;
+  /** The request token of a Sign in with Zotero waiting on the browser */
+  private pendingSignIn: { token: string; secret: string } | null = null;
+  private settingTab!: ZiteSettingTab;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -179,13 +187,76 @@ export default class ZitePlugin extends Plugin {
       callback: () => this.reconnect(),
     });
 
-    this.addSettingTab(new ZiteSettingTab(this.app, this));
+    this.settingTab = new ZiteSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
+    this.registerObsidianProtocolHandler(CALLBACK_ACTION, (params) => void this.finishSignIn(params));
   }
 
   /** The Zotero API key from Obsidian's secret storage, or null if none is set. */
   apiKey(): string | null {
     const name = this.settings.apiKeySecret;
     return name ? this.app.secretStorage.getSecret(name)?.trim() || null : null;
+  }
+
+  /** Sign in with Zotero, step 1: get a request token and open zotero.org's approval page. */
+  async signIn(): Promise<void> {
+    try {
+      const res = await requestUrl({
+        url: REQUEST_URL,
+        method: "POST",
+        headers: { Authorization: await authHeader(REQUEST_URL, { oauth_callback: `obsidian://${CALLBACK_ACTION}` }) },
+        throw: false,
+      });
+      const form = parseForm(res.text);
+      if (res.status !== 200 || !form.oauth_token || !form.oauth_token_secret) {
+        throw new Error(`zotero.org answered ${res.status}: ${res.text.slice(0, 200)}`);
+      }
+      this.pendingSignIn = { token: form.oauth_token, secret: form.oauth_token_secret };
+      window.open(authorizeUrl(form.oauth_token));
+    } catch (e) {
+      new Notice(`Couldn't start signing in to Zotero: ${e instanceof Error ? e.message : String(e)}`, 10000);
+    }
+  }
+
+  /** Sign in with Zotero, step 2: zotero.org sent the browser back; trade the verifier for a key. */
+  private async finishSignIn(params: Record<string, string>): Promise<void> {
+    const pending = this.pendingSignIn;
+    if (!pending || params.oauth_token !== pending.token || !params.oauth_verifier) {
+      new Notice("This Zotero sign-in has expired. Start again from Zite's settings.", 10000);
+      return;
+    }
+    this.pendingSignIn = null;
+    try {
+      const auth = await authHeader(
+        ACCESS_URL,
+        { oauth_token: pending.token, oauth_verifier: params.oauth_verifier },
+        pending.secret,
+      );
+      const res = await requestUrl({ url: ACCESS_URL, method: "POST", headers: { Authorization: auth }, throw: false });
+      const form = parseForm(res.text);
+      // zotero.org returns the new API key as the token secret.
+      const key = form.oauth_token_secret;
+      if (res.status !== 200 || !key) throw new Error(`zotero.org answered ${res.status}: ${res.text.slice(0, 200)}`);
+      const previous = this.app.secretStorage.getSecret(SIGN_IN_SECRET)?.trim();
+      this.app.secretStorage.setSecret(SIGN_IN_SECRET, key);
+      // A key from an earlier sign-in would otherwise stay valid on zotero.org, unseen. Keys the user
+      // pasted live under other names and are left alone.
+      if (previous && previous !== key) {
+        requestUrl({
+          url: `${WEB_BASE}/keys/current`,
+          method: "DELETE",
+          headers: { "Zotero-API-Key": previous, "Zotero-API-Version": "3" },
+          throw: false,
+        }).catch(() => {});
+      }
+      this.settings.apiKeySecret = SIGN_IN_SECRET;
+      await this.saveData(this.settings);
+      this.reconnect();
+      this.settingTab.update();
+      new Notice(form.username ? `Signed in to Zotero as ${form.username}.` : "Signed in to Zotero.");
+    } catch (e) {
+      new Notice(`Couldn't finish signing in to Zotero: ${e instanceof Error ? e.message : String(e)}`, 10000);
+    }
   }
 
   /** Set while reconnect() resets the client, whose switch back to the app needs no refresh of its own */
@@ -659,6 +730,22 @@ class ZiteSettingTab extends PluginSettingTab {
             desc: "The Zotero app on this computer, or your synced library on zotero.org. With the app first, Zite uses the web only while the app isn't running, and needs an API key for it.",
             aliases: ["web", "API", "sync", "offline"],
             control: { type: "dropdown", key: "source", options: ZOTERO_SOURCES },
+          },
+          {
+            name: "Sign in with Zotero",
+            desc: "Opens zotero.org to create a read-only key for Zite and saves it below. Or paste a key of your own.",
+            aliases: ["web", "API", "key", "login", "OAuth"],
+            visible: () => this.plugin.settings.source !== "local",
+            render: (setting) => {
+              setting.addButton((b) =>
+                b
+                  .setButtonText(
+                    this.plugin.settings.apiKeySecret === SIGN_IN_SECRET && this.app.secretStorage.getSecret(SIGN_IN_SECRET) ? "Sign in again" : "Sign in",
+                  )
+                  .setCta()
+                  .onClick(() => void this.plugin.signIn()),
+              );
+            },
           },
           {
             name: "Zotero API key",
