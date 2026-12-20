@@ -497,13 +497,17 @@ export default class ZitePlugin extends Plugin {
 
     // A heading of the note that reads like the setting holds the list; otherwise it goes last.
     const own = bibliographyHeadingLine(info.text, this.settings.bibliographyHeading);
-    const holds = own >= 0 ? info.lineStart <= own && own <= info.lineEnd : isLastSection(info);
+    // As in live preview: no References heading in the note, no list, unless no heading is set.
+    const holds =
+      own >= 0
+        ? info.lineStart <= own && own <= info.lineEnd
+        : !this.settings.bibliographyHeading.trim() && isLastSection(info);
     if (index.items.length && holds) {
       this.cache.request(index.items);
       const bibliography = renderBibliography(
         index,
         this.cache,
-        own >= 0 ? "" : this.settings.bibliographyHeading,
+        "",
         this.settings.citationFormat,
       );
       el.appendChild(bibliography);

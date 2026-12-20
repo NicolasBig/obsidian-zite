@@ -561,8 +561,11 @@ export function livePreviewExtension(
       );
     }
     const own = bibliographyHeadingLine(state.doc.toString(), heading());
+    // The note's References heading holds the list: delete it and the list goes too. Only with no
+    // heading set at all does the list go at the end of the note.
+    if (own < 0 && heading().trim()) return Decoration.set(ranges, true);
     const end = own >= 0 ? state.doc.line(own + 1).to : state.doc.length;
-    const shown = own >= 0 ? "" : heading();
+    const shown = "";
     // The list may sit under a heading above later citations, so let Decoration.set sort them.
     ranges.push(
       Decoration.widget({
