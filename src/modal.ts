@@ -31,6 +31,8 @@ export interface AnnotationSearch {
   annotationLoading?(): { loaded: number; total: number | null } | null;
   /** Hears when that download gets further */
   onAnnotationProgress?(listener: () => void): () => void;
+  /** The group libraries the user can read; ZoteroClient.groups */
+  groups?(): Promise<{ id: string }[]>;
 }
 
 /** What the picker lists: items from the in-memory index, or annotations from Zotero. */
@@ -56,10 +58,15 @@ export class CitationModal extends SuggestModal<Suggestion> {
   private failedQuery: string | null = null;
   /** How many suggestions the list shows now */
   private shown = 0;
+  /** The group list, asked once per opening (see searchAnnotations) */
+  private groups: Promise<{ id: string }[]> | null = null;
+  /** The highlight results on screen */
+  private shownAnnotations: Suggestion[] = [];
   private unsubscribe: (() => void) | null = null;
   /** Annotation results for the last query Zotero answered, or its error */
   /** complete: every library answered (otherwise its search is still out, or was dropped for another query) */
-  private annotationResults: { query: string; results: Suggestion[]; error: string | null; complete: boolean } | null =
+  /** found: the highlights Zotero found, matched to the item index each time they're shown */
+  private annotationResults: { query: string; found: AnnotationInfo[]; error: string | null; complete: boolean } | null =
     null;
   private unsubscribeProgress: (() => void) | null = null;
   private annotationTimer: number | null = null;
@@ -116,10 +123,20 @@ export class CitationModal extends SuggestModal<Suggestion> {
     void super.onOpen();
     // Search what is already loaded, and pick up anything added to Zotero since the last refresh.
     // Re-run the query only while the list is empty (loading, or nothing matched yet), so a refresh
-    // landing late never moves the selection the user is arrowing through.
-    this.unsubscribe = this.index.onChange(() => {
-      if (this.shown === 0) this.inputEl.dispatchEvent(new Event("input"));
+    // landing late never moves the selection the user is arrowing through. Highlights are the
+    // exception: those found for items the index lacked show up once it has them.
+    const unsubscribeChange = this.index.onChange(() => {
+      if (this.moreHighlights()) this.redrawKeepingSelection();
+      else if (this.shown === 0) this.inputEl.dispatchEvent(new Event("input"));
     });
+    // A library done loading mid-refresh can name the items of highlights already found.
+    const unsubscribeLibrary = this.index.onLibraryChange(() => {
+      if (this.moreHighlights()) this.redrawKeepingSelection();
+    });
+    this.unsubscribe = () => {
+      unsubscribeChange();
+      unsubscribeLibrary();
+    };
     this.index.refresh().catch(() => {});
     // A first search over the web waits for every highlight to download: show how far it has got.
     this.unsubscribeProgress =
@@ -138,9 +155,33 @@ export class CitationModal extends SuggestModal<Suggestion> {
     this.annotationSeq++;
   }
 
+  /**
+   * Redraws the highlight results, keeping the one the user arrowed to selected. Uses the
+   * SuggestModal's chooser, which Obsidian doesn't document; without it the first result is selected.
+   */
+  private redrawKeepingSelection(): void {
+    const chooser = (this as unknown as { chooser?: Chooser }).chooser;
+    const before = this.shownAnnotations[chooser?.selectedItem ?? 0];
+    this.inputEl.dispatchEvent(new Event("input"));
+    if (!before || typeof chooser?.setSelectedItem !== "function") return;
+    const index = this.shownAnnotations.findIndex((s) => sameAnnotations([s], [before]));
+    if (index > 0) chooser.setSelectedItem(index, null);
+  }
+
+  /** Whether highlights found for the query on screen now match other items than those shown. */
+  private moreHighlights(): boolean {
+    const cached = this.annotationResults;
+    return (
+      this.mode === "annotations" &&
+      cached?.query === this.inputEl.value.trim() &&
+      !sameAnnotations(this.shownAnnotations, this.annotationSuggestions(cached.found))
+    );
+  }
+
   getSuggestions(query: string): Suggestion[] {
     const results = this.mode === "items" ? this.suggestItems(query) : this.suggestAnnotations(query);
     this.shown = results.length;
+    this.shownAnnotations = this.mode === "annotations" ? results : [];
     return results;
   }
 
@@ -192,10 +233,15 @@ export class CitationModal extends SuggestModal<Suggestion> {
         this.annotationPending = null;
         this.annotationSeq++;
       }
+      const results = this.annotationSuggestions(cached.found);
       const loading = cached.complete ? null : (this.zotero.annotationLoading?.() ?? null);
-      this.showInstructions(loading, cached.results.length ? cached.error : null);
-      this.emptyStateText = cached.error ?? (cached.complete ? "No matching highlights in Zotero" : "Searching highlights…");
-      return cached.results;
+      this.showInstructions(loading, results.length ? cached.error : null);
+      // Highlights found for items the index hasn't loaded yet show up once it has.
+      const waiting = cached.found.length > 0 && !this.index.ready;
+      this.emptyStateText =
+        cached.error ??
+        (!cached.complete ? "Searching highlights…" : waiting ? "Loading your Zotero libraries…" : "No matching highlights in Zotero");
+      return results;
     }
     this.emptyStateText = "Searching highlights…";
     // A download already under way shows its count at once.
@@ -213,72 +259,93 @@ export class CitationModal extends SuggestModal<Suggestion> {
   }
 
   private async searchAnnotations(query: string, seq: number): Promise<void> {
-    const search = (groupId: string | null) => this.zotero.searchAnnotations(groupId, query, ANNOTATION_LIMIT);
-    let error: string | null = null;
     const message = (e: unknown) => (e instanceof ZoteroError ? e.message : String(e));
-    // Search the libraries known so far at once: a first search over the web has to download every
-    // highlight, and shouldn't wait for the item index. The item index names each annotation's
-    // item, so wait for its refresh too (shared with the one the picker started on opening), and
-    // search again if it found more libraries.
-    let libraries = this.index.libraryIds();
-    let pending = libraries.map(search);
-    // Settled early ones mustn't count as unhandled while the index refreshes.
-    for (const p of pending) p.catch(() => {});
-    try {
-      await this.index.refresh().catch((e) => {
-        if (!this.index.ready) throw e;
-        // A failed refresh leaves the index as it was; say so, as highlights of items it lacks are left out.
-        error = message(e);
-      });
-    } catch (e) {
-      this.publishAnnotations(query, seq, [], message(e), true);
-      return;
-    }
-    const now = this.index.libraryIds();
-    if (now.length !== libraries.length || now.some((id, i) => id !== libraries[i])) {
-      libraries = now;
-      pending = libraries.map(search);
-    }
-    // Each library's results show as it finishes, so a big library still downloading doesn't hold
-    // back the others. A library Zotero refuses doesn't hide the others' highlights.
-    const found: AnnotationInfo[][] = libraries.map(() => []);
-    const results = () => {
-      const out: Suggestion[] = [];
-      for (const annotation of found.flat()) {
-        // Only annotations on a file that belongs to an item can be cited.
-        if (!annotation.parentKey) continue;
-        const entry = this.index.entry({ groupId: annotation.ref.groupId, key: annotation.parentKey });
-        if (entry) out.push({ kind: "annotation", annotation, entry });
-      }
-      return out.slice(0, this.limit);
-    };
-    await Promise.all(
-      pending.map((p, i) =>
-        p.then(
-          (annotations) => {
-            found[i] = annotations;
-            if (pending.length > 1) this.publishAnnotations(query, seq, results(), error, false);
-          },
-          (e: unknown) => {
-            error ??= message(e);
-          },
+    let error: string | null = null;
+    /** Set once the final answer is out, so a search still running can't replace it */
+    let done = false;
+    // Each library's highlights, as they arrive.
+    const found = new Map<string | null, AnnotationInfo[]>();
+    // In the order searched.
+    const searched = new Set<string | null>();
+    const flat = () => [...searched].flatMap((id) => found.get(id) ?? []);
+    // Each library shows as it finishes, so a big library still downloading doesn't hold back the
+    // others. A library Zotero refuses doesn't hide the others' highlights.
+    const searchAll = (ids = this.index.libraryIds()) =>
+      Promise.all(
+        (done || seq !== this.annotationSeq ? [] : ids)
+          .filter((id) => !searched.has(id))
+          .map((groupId) => {
+            searched.add(groupId);
+            return this.zotero.searchAnnotations(groupId, query, ANNOTATION_LIMIT).then(
+              (annotations) => {
+                found.set(groupId, annotations);
+                if (!done) this.publishAnnotations(query, seq, flat(), error, false);
+              },
+              (e: unknown) => {
+                error ??= message(e);
+              },
+            );
+          }),
+      );
+    // Search the libraries known so far at once, without waiting for the item index: a first search
+    // over the web downloads every highlight. The index names each highlight's item; the results
+    // are matched to it when shown, so items it loads later show up then (see onOpen). Once its
+    // refresh is done, search any library it found meanwhile.
+    const searches: Promise<unknown>[] = [searchAll()];
+    // The index learns of a group only once all its items have loaded (minutes over the web, on a
+    // first load or after a switch): ask for the group list itself, so their highlights download
+    // meanwhile. Asked once per opening: over the web it's a request, and the list rarely changes.
+    if (this.zotero.groups) {
+      this.groups ??= this.zotero.groups();
+      searches.push(
+        this.groups.then(
+          (groups) => searchAll([null, ...groups.map((g) => g.id)]),
+          () => {},
         ),
-      ),
-    );
-    this.publishAnnotations(query, seq, results(), error, true);
+      );
+    }
+    try {
+      await this.index.refresh();
+    } catch (e) {
+      if (!this.index.ready) {
+        // Without the item index no highlight can be cited: say why now, not after the download.
+        done = true;
+        this.publishAnnotations(query, seq, [], message(e), true);
+        return;
+      }
+      // A failed refresh leaves the index as it was; say so, as highlights of items it lacks are left out.
+      error ??= message(e);
+    }
+    searches.push(searchAll());
+    await Promise.all(searches);
+    done = true;
+    this.publishAnnotations(query, seq, flat(), error, true);
+  }
+
+  /** Highlights that can be cited (on a file that belongs to an item the index has), as suggestions. */
+  private annotationSuggestions(found: AnnotationInfo[]): Suggestion[] {
+    const out: Suggestion[] = [];
+    for (const annotation of found) {
+      if (!annotation.parentKey) continue;
+      const entry = this.index.entry({ groupId: annotation.ref.groupId, key: annotation.parentKey });
+      if (entry) out.push({ kind: "annotation", annotation, entry });
+    }
+    return out.slice(0, this.limit);
   }
 
   /** Shows a highlight search's results; complete: every library has answered. */
-  private publishAnnotations(query: string, seq: number, results: Suggestion[], error: string | null, complete: boolean): void {
+  private publishAnnotations(query: string, seq: number, found: AnnotationInfo[], error: string | null, complete: boolean): void {
     if (seq !== this.annotationSeq) return;
     if (complete) this.annotationPending = null;
-    const before = this.annotationResults?.query === query ? this.annotationResults : null;
-    this.annotationResults = { query, results, error, complete };
+    const before = this.annotationResults?.query === query ? this.annotationSuggestions(this.annotationResults.found) : null;
+    const beforeError = this.annotationResults?.error ?? null;
+    this.annotationResults = { query, found, error, complete };
     if (this.mode !== "annotations") return;
+    const results = this.annotationSuggestions(found);
     this.showInstructions(complete ? null : (this.zotero.annotationLoading?.() ?? null), results.length ? error : null);
     // Redraw unless the same results are on screen already, so the selection stays put.
-    const same = before !== null && this.shown > 0 && before.error === error && sameAnnotations(before.results, results);
-    if (!same && this.inputEl.value.trim() === query) this.inputEl.dispatchEvent(new Event("input"));
+    const same = before !== null && this.shown > 0 && beforeError === error && sameAnnotations(before, results);
+    if (!same && this.inputEl.value.trim() === query) this.redrawKeepingSelection();
   }
 
   renderSuggestion(suggestion: Suggestion, el: HTMLElement): void {
@@ -311,6 +378,12 @@ export class CitationModal extends SuggestModal<Suggestion> {
     const prefix = before.length && !/\s$/.test(before) ? " " : "";
     this.editor.replaceSelection(prefix + link);
   }
+}
+
+/** The part of SuggestModal's undocumented chooser that redrawKeepingSelection uses */
+interface Chooser {
+  selectedItem?: number;
+  setSelectedItem?(index: number, event: Event | null): void;
 }
 
 function sameAnnotations(a: Suggestion[], b: Suggestion[]): boolean {

@@ -41,6 +41,7 @@ export class LibraryIndex {
   private libraries = new Map<string, Library>();
   private running: Promise<void> | null = null;
   private listeners = new Set<() => void>();
+  private libraryListeners = new Set<() => void>();
   private flat: PickerEntry[] | null = null;
   /** True once a refresh has read at least one library */
   ready = false;
@@ -64,6 +65,16 @@ export class LibraryIndex {
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Hears each time one library's entries change, mid-refresh too: a first load over the web takes
+   * minutes for a big group, and the libraries done by then are worth showing. onChange waits for
+   * the whole refresh.
+   */
+  onLibraryChange(listener: () => void): () => void {
+    this.libraryListeners.add(listener);
+    return () => this.libraryListeners.delete(listener);
   }
 
   search(query: string, limit?: number): PickerEntry[] {
@@ -111,6 +122,7 @@ export class LibraryIndex {
   destroy(): void {
     this.destroyed = true;
     this.listeners.clear();
+    this.libraryListeners.clear();
     this.libraries.clear();
     this.snapshots.clear();
     this.flat = null;
@@ -242,7 +254,12 @@ export class LibraryIndex {
           for (const [key, entry] of lib.entries) lib.entries.set(key, { ...entry, libraryName: name });
           changed = true;
         }
-        if (await this.refreshLibrary(id || null, lib)) changed = true;
+        if (await this.refreshLibrary(id || null, lib)) {
+          changed = true;
+          if (this.destroyed) return;
+          this.flat = null;
+          this.libraryListeners.forEach((l) => l());
+        }
       }),
     );
     if (this.destroyed) return;

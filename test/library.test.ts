@@ -486,3 +486,20 @@ test("a refresh asked for by sourceChanged() runs even when the one under way fa
   await Promise.all([first, second]);
   assert.deepEqual(keys(index, "macrophages"), ["/AAAAAAAA"]);
 });
+
+test("onLibraryChange hears each library as it loads, before the refresh ends", async () => {
+  const z = new FakeZotero();
+  z.libs.set("42", { name: "Lab", version: 0, items: new Map() });
+  z.put("", "AAAAAAAA", "Gut macrophages");
+  z.put("42", "BBBBBBBB", "Lung macrophages");
+  const index = new LibraryIndex(z);
+  const seen: number[] = [];
+  let changes = 0;
+  index.onChange(() => changes++);
+  index.onLibraryChange(() => seen.push(index.size));
+  await index.refresh();
+  assert.equal(seen.length, 2, "once per library");
+  assert.equal(changes, 1, "onChange still once per refresh");
+  await index.refresh();
+  assert.equal(seen.length, 2, "no change, no notification");
+});
