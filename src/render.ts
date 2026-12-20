@@ -525,6 +525,8 @@ interface LiveState {
   decorations: DecorationSet;
 }
 
+const FROZEN_MARK = /<!--zite [^-]*-->|<!--\/zite-->|<!--zite-refs-->|<!--\/zite-refs-->/g;
+
 export function livePreviewExtension(
   cache: ItemCache,
   heading: () => string,
@@ -532,12 +534,20 @@ export function livePreviewExtension(
   annotations: AnnotationView,
 ) {
   const decorate = (state: EditorState, index: CitationIndex | null): DecorationSet => {
-    if (!index || !index.items.length) return Decoration.none;
+    if (!index) return Decoration.none;
+    const sel = state.selection.ranges;
+    const ranges: Range<Decoration>[] = [];
+    // Citations converted to text keep their links in HTML comments, which live preview would show
+    // as long encoded strings: hide them, unless the cursor is on one.
+    for (const m of state.doc.toString().matchAll(FROZEN_MARK)) {
+      const from = m.index;
+      const to = from + m[0].length;
+      if (!sel.some((r) => r.from <= to && r.to >= from)) ranges.push(Decoration.replace({}).range(from, to));
+    }
+    if (!index.items.length) return Decoration.set(ranges, true);
     cache.request(index.items);
     const fmt = format();
     const order = index.items.map(itemId).join(",");
-    const ranges: Range<Decoration>[] = [];
-    const sel = state.selection.ranges;
     for (const group of index.groups) {
       const touched = sel.some((r) => r.from <= group.to && r.to >= group.from);
       if (touched) continue;

@@ -46,6 +46,7 @@ import {
   referencesText,
   renderBibliography,
 } from "./render.ts";
+import { type TextChange, freezeChanges, hasFrozenCitations, thawChanges } from "./freeze.ts";
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
 import { ZoteroClient } from "./zotero.ts";
 import { WEB_BASE, ZOTERO_SOURCES, type ZoteroSource, isZoteroSource } from "./webapi.ts";
@@ -176,6 +177,25 @@ export default class ZitePlugin extends Plugin {
         new CitationModal(this.app, this.library, editor, "annotations", () =>
           this.addBibliographyHeading(editor),
         ).open(),
+    });
+    this.addCommand({
+      id: "freeze-citations",
+      name: "Convert citations to text (for PDF or other exports)",
+      editorCheckCallback: (checking, editor) => {
+        const index = indexCitations(editor.getValue());
+        if (!index.items.length) return false;
+        if (!checking) void this.freeze(editor, index);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "thaw-citations",
+      name: "Convert text back to citations",
+      editorCheckCallback: (checking, editor) => {
+        if (!hasFrozenCitations(editor.getValue())) return false;
+        if (!checking) applyChanges(editor, thawChanges(editor.getValue()));
+        return true;
+      },
     });
     for (const [id, name, copy] of [
       ["copy-references-text", "Copy references as text", (i: CitationIndex) => referencesText(i, this.cache, this.settings.citationFormat)],
@@ -425,6 +445,21 @@ export default class ZitePlugin extends Plugin {
         { placement: "top" },
       );
     }
+  }
+
+  /** Writes the citations and the References list out as text, once Zotero has formatted them. */
+  private async freeze(editor: Editor, index: CitationIndex): Promise<void> {
+    await this.cache.load(index.items).catch(() => {});
+    const missing = index.items.filter((r) => !this.cache.get(r)).length;
+    applyChanges(
+      editor,
+      freezeChanges(editor.getValue(), this.cache, this.settings.citationFormat, this.settings.bibliographyHeading.trim()),
+    );
+    new Notice(
+      missing
+        ? `Citations converted to text, but ${missing} reference(s) could not be read from Zotero and show their link text.`
+        : "Citations converted to text. “Convert text back to citations” brings the links back.",
+    );
   }
 
   /** Ends the note with a real heading for the References list, unless it already has one. */
@@ -697,6 +732,14 @@ function withoutPageNote(n: number): string {
   return n === 1
     ? "\n\n1 citation of a highlight went out without its page (highlight not found in Zotero, or it has no page)."
     : `\n\n${n} citations of highlights went out without their page (highlight not found in Zotero, or it has no page).`;
+}
+
+/** Applies text changes as one edit, so a single undo reverts them. */
+function applyChanges(editor: Editor, changes: TextChange[]): void {
+  if (!changes.length) return;
+  editor.transaction({
+    changes: changes.map((c) => ({ from: editor.offsetToPos(c.from), to: editor.offsetToPos(c.to), text: c.text })),
+  });
 }
 
 function isLastSection(info: { text: string; lineEnd: number }): boolean {
