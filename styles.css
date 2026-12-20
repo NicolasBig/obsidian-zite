@@ -13,16 +13,13 @@
   text-decoration: underline;
 }
 
+/* Plain note text, so the list follows the note's own look: no rule above it, no smaller type. */
 .zite-bibliography {
-  margin-top: 2em;
-  padding-top: 0.75em;
-  border-top: 1px solid var(--background-modifier-border);
-  font-size: var(--font-smaller);
+  margin-top: 1em;
 }
 
 .zite-bibliography-heading {
   font-weight: var(--font-semibold);
-  font-size: var(--font-ui-medium);
   margin-bottom: 0.5em;
 }
 
@@ -161,4 +158,27 @@ ol.zite-bibliography-list {
 
 .zite-small-caps {
   font-variant: small-caps;
+}
+
+/* The Cite picker's + button, right of the search field, and the line listing what it added. */
+.zite-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.zite-search-box input {
+  flex: 1;
+}
+
+.zite-add-button {
+  flex: none;
+  margin-right: var(--size-4-2);
+  font-size: var(--font-ui-medium);
+}
+
+.zite-added {
+  padding: var(--size-4-1) var(--size-4-4);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }

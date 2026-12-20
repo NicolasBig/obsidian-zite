@@ -41,6 +41,8 @@ import {
   livePreviewExtension,
   processReadingSection,
   refreshCitations,
+  referencesCitations,
+  referencesText,
   renderBibliography,
 } from "./render.ts";
 import { ZoteroStatus, connectCacheToStatus } from "./status.ts";
@@ -156,6 +158,24 @@ export default class ZitePlugin extends Plugin {
           this.addBibliographyHeading(editor),
         ).open(),
     });
+    for (const [id, name, copy] of [
+      ["copy-references-text", "Copy references as text", (i: CitationIndex) => referencesText(i, this.cache, this.settings.citationFormat)],
+      ["copy-references-citations", "Copy references as citations", referencesCitations],
+    ] as const) {
+      this.addCommand({
+        id,
+        name,
+        editorCheckCallback: (checking, editor) => {
+          const index = indexCitations(editor.getValue());
+          if (!index.items.length) return false;
+          if (!checking) {
+            this.cache.request(index.items);
+            void navigator.clipboard.writeText(copy(index)).then(() => new Notice("References copied."));
+          }
+          return true;
+        },
+      });
+    }
     this.addCommand({
       id: "copy-google-docs",
       name: "Copy with citations",

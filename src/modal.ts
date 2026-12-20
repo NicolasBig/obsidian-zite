@@ -54,6 +54,9 @@ export class CitationModal extends SuggestModal<Suggestion> {
   /** The suggestions on screen */
   private shownNow: Suggestion[] = [];
   private unsubscribe: (() => void) | null = null;
+  /** What was cited so far with the + button or Shift+Enter, which keep the picker open */
+  private added: string[] = [];
+  private addedEl: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -72,6 +75,32 @@ export class CitationModal extends SuggestModal<Suggestion> {
       this.inputEl.dispatchEvent(new Event("input"));
       return false;
     });
+    this.scope.register(["Shift"], "Enter", () => {
+      this.addSelected();
+      return false;
+    });
+  }
+
+  /** Cites the highlighted result and keeps the picker open for the next one, in the same citation. */
+  private addSelected(): void {
+    const chooser = (this as unknown as { chooser?: Chooser }).chooser;
+    const suggestion = this.shownNow[chooser?.selectedItem ?? 0];
+    if (suggestion) this.add(suggestion);
+  }
+
+  private add(suggestion: Suggestion): void {
+    this.onChooseSuggestion(suggestion);
+    this.added.push(suggestion.entry.linkText);
+    this.addedEl?.setText(`Cited: ${this.added.join(" · ")}`);
+    this.addedEl?.show();
+    this.inputEl.value = "";
+    this.inputEl.dispatchEvent(new Event("input"));
+    this.inputEl.focus();
+  }
+
+  selectSuggestion(value: Suggestion, evt: MouseEvent | KeyboardEvent): void {
+    if (evt?.shiftKey) this.add(value);
+    else super.selectSuggestion(value, evt);
   }
 
   private applyMode(): void {
@@ -84,6 +113,7 @@ export class CitationModal extends SuggestModal<Suggestion> {
     const hints = [
       { command: "↑↓", purpose: "to navigate" },
       { command: "↵", purpose: "to cite" },
+      { command: "shift ↵ or +", purpose: "to cite and add another" },
       { command: "tab", purpose: this.mode === "items" ? "to search highlights" : "to search items" },
       { command: "esc", purpose: "to dismiss" },
     ];
@@ -97,6 +127,23 @@ export class CitationModal extends SuggestModal<Suggestion> {
 
   onOpen(): void {
     void super.onOpen();
+    const box = this.inputEl.parentElement;
+    if (box) {
+      box.addClass("zite-search-box");
+      const plus = box.createEl("button", {
+        text: "+",
+        cls: "zite-add-button",
+        attr: { type: "button", "aria-label": "Cite this one and add another" },
+      });
+      // mousedown, not click, so the input keeps its focus and the highlighted result.
+      plus.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.addSelected();
+      });
+      this.addedEl = createDiv({ cls: "zite-added" });
+      box.insertAdjacentElement("afterend", this.addedEl);
+      this.addedEl.hide();
+    }
     // Search what is cached, and pick up anything changed in Zotero since. When the results for the
     // query on screen change (a fill going along, or the sync landing), show them, keeping the one
     // the user arrowed to selected.

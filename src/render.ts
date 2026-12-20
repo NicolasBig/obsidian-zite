@@ -1,11 +1,12 @@
 import { type Range, Prec, StateEffect, StateField, EditorState, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import { Menu, editorLivePreviewField, sanitizeHTMLToDom, setTooltip } from "obsidian";
+import { Menu, Notice, editorLivePreviewField, sanitizeHTMLToDom, setTooltip } from "obsidian";
 import {
   type CitationGroup,
   type CitationIndex,
   type ItemRef,
   annotationOpenUri,
+  escapeLinkText,
   indexCitations,
   itemId,
   itemUri,
@@ -281,6 +282,52 @@ function attachHoverCard(el: HTMLElement, build: () => HTMLElement): void {
   el.addEventListener("contextmenu", hide);
 }
 
+/** The note's references as plain text, numbered as the list shows them, one per line. */
+export function referencesText(index: CitationIndex, cache: ItemCache, format: CitationFormat): string {
+  const fallback = fallbackTexts(index);
+  const marker = bibliographyMarker(format, styleCitations(index, cache));
+  const lines = index.items.map((ref, i) => {
+    const html = cache.get(ref)?.bibHtml;
+    const text = html ? plainText(html) : (fallback.get(itemId(ref)) ?? ref.key);
+    return marker ? `${marker(i + 1)} ${text}` : text;
+  });
+  if (!marker) lines.sort((a, b) => a.localeCompare(b));
+  return lines.join("\n");
+}
+
+/** The note's cited items as one citation: pasted in another note, Zite draws the same list there. */
+export function referencesCitations(index: CitationIndex): string {
+  const fallback = fallbackTexts(index);
+  return index.items.map((ref) => `[${escapeLinkText(fallback.get(itemId(ref)) ?? ref.key)}](${itemUri(ref)})`).join(" ");
+}
+
+async function copyText(text: string, done: string): Promise<void> {
+  await navigator.clipboard.writeText(text);
+  new Notice(done);
+}
+
+/** Right-click menu items that copy the whole list. */
+export function addCopyReferencesItems(menu: Menu, index: CitationIndex, cache: ItemCache, format: CitationFormat): void {
+  menu.addItem((item) =>
+    item
+      .setTitle("Copy references as text")
+      .setIcon("copy")
+      .onClick(() => void copyText(referencesText(index, cache, format), "References copied as text.")),
+  );
+  menu.addItem((item) =>
+    item
+      .setTitle("Copy references as citations")
+      .setIcon("quote")
+      .onClick(
+        () =>
+          void copyText(
+            referencesCitations(index),
+            "Citations copied. Paste them in another note to get the same References list there.",
+          ),
+      ),
+  );
+}
+
 export function renderBibliography(
   index: CitationIndex,
   cache: ItemCache,
@@ -317,6 +364,8 @@ export function renderBibliography(
         e.stopPropagation();
         const menu = new Menu();
         addCopyKeyItems(menu, [ref], [ref.key]);
+        menu.addSeparator();
+        addCopyReferencesItems(menu, index, cache, format);
         menu.showAtMouseEvent(e);
       });
     }
@@ -345,6 +394,13 @@ export function renderBibliography(
       e.stopPropagation();
       void copyItemKey(ref);
     });
+  });
+  root.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const menu = new Menu();
+    addCopyReferencesItems(menu, index, cache, format);
+    menu.showAtMouseEvent(e);
   });
   root.querySelectorAll("a").forEach((a) =>
     a.addEventListener("click", (e) => {
