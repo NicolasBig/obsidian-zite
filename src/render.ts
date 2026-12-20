@@ -108,8 +108,9 @@ export function renderCitation(
   const marker = bibliographyMarker(format, noteStyle);
   const order = group.refs.map((_, i) => i).sort((a, b) => nums[a] - nums[b]);
   const entryText = (i: number) => tooltipText(group.refs[i], marker?.(nums[i]) ?? "", cache, group.texts[i]);
-  if (annotationRefs.some((r) => r !== null)) {
-    // A card rather than a plain tooltip, since image annotations show their crop.
+  {
+    // The same card for every citation: image annotations show their crop, and a plain item looks
+    // the same as one with a highlight rather than falling back to Obsidian's tooltip.
     const entries = new Map<string, { text: string; annotations: ItemRef[] }>();
     for (const i of order) {
       const text = entryText(i);
@@ -131,10 +132,6 @@ export function renderCitation(
       }
       return card;
     });
-  } else {
-    const unique = [...new Set(order.map(entryText))];
-    setTooltip(el, unique.join("\n\n"), { placement: "top" });
-    el.setAttr("aria-label", unique.join("\n\n"));
   }
   el.addEventListener("click", (e) => {
     e.preventDefault();

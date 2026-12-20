@@ -1,6 +1,6 @@
 {
   "name": "zite",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Zotero citations you can copy into Google Docs or Word.",
   "type": "module",
   "main": "dist/main.js",
