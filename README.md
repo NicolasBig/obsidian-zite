@@ -59,8 +59,12 @@ Zite is in Obsidian's [community plugin directory](https://community.obsidian.md
 ## Set up Zotero
 
 1. In Zotero, open Settings → Advanced and turn on **Allow other applications on this computer to communicate with Zotero**.
-2. Keep Zotero open while you work. If it's closed, "Zotero offline" appears in Obsidian's status bar, and citations come back on their own once Zotero is running again.
+2. Keep Zotero open while you work. If it's closed, "Zotero offline" appears in Obsidian's status bar, and citations come back on their own once Zotero is running again. To keep working while Zotero is closed, add a Zotero API key (see below).
 3. The first time you click a citation, Obsidian asks whether to open `zotero://` links. Tick "Always open zotero:// links".
+
+### Optional: read your library from zotero.org when Zotero is closed
+
+If you sync your library with zotero.org, Zite can read it through Zotero's web API whenever the Zotero app isn't running. [Create an API key](https://www.zotero.org/settings/keys/new) with **Allow library access** on (read-only is enough) and read access to any groups you cite from. Paste it into **Zotero API key** in Zite's settings. Obsidian keeps it in its secret storage on this device, not in Zite's settings file. While Zite reads from the web, "Zotero web" shows in the status bar, and Zite goes back to the app once it's running. Changes you make in Zotero show up only after Zotero syncs. To always read from the web, set **Read Zotero from** to **Zotero web only**.
 
 ## Commands
 
@@ -87,16 +91,18 @@ Links separated only by spaces form one citation, such as `[1, 2]`. Right-click 
 | Page numbers from highlights | Off | Citations of a highlight show its page, such as `[1, p. 12]`, and pass it to Zotero when you copy or export. |
 | Show image highlights | On | Show an image annotation's picture on hover. Off means Zite reads no files outside your vault. |
 | Zotero data directory | `~/Zotero` | Where image annotations are read from. Match Zotero's Settings → Advanced → Files and Folders. |
+| Read Zotero from | Zotero app, else the web | The Zotero app on this computer, your synced library on zotero.org, or the app with the web as a fallback when it's closed. The web needs an API key. |
+| Zotero API key | None | A read-only key from [zotero.org/settings/keys](https://www.zotero.org/settings/keys), kept in Obsidian's secret storage. |
 
 ## Network use and files outside your vault
 
-- **Network:** Zite talks only to Zotero's local API at `http://localhost:23119`, on your own computer, to search your libraries and format citations. It sends nothing over the internet and has no telemetry. A bibliography entry's Article link (its DOI or URL) opens in your browser only when you click it. Zotero itself downloads and installs a citation style from zotero.org the first time you use one it doesn't have.
+- **Network:** Zite talks to Zotero's local API at `http://localhost:23119`, on your own computer, to search your libraries and format citations. Only if you add a Zotero API key does it also read your library from Zotero's web API at `https://api.zotero.org`, sending the key with each request, when the Zotero app isn't running, and for formatted references for a short while after Zotero starts or stalls (or always, with **Zotero web only**). While reading from the web it also downloads your citation style's file from `https://www.zotero.org/styles/` once per session, to tell whether it's a footnote style. It sends nothing else over the internet and has no telemetry. A bibliography entry's Article link (its DOI or URL) opens in your browser only when you click it. Zotero itself downloads and installs a citation style from zotero.org the first time you use one it doesn't have.
 - **Files outside your vault:** to show image annotations, Zite reads the picture Zotero saved for that annotation in its data directory (`~/Zotero/cache/` by default). Zotero's local API doesn't serve these pictures, so Zite reads Zotero's copy. It reads nothing else there and writes nothing. Turn off **Show image highlights** and it reads no files outside your vault.
 - **macOS clipboard:** on macOS, **Copy with citations** also adds a copy of the note in the form Safari reads. Obsidian can't add that form to the clipboard itself, so Zite runs the system's `osascript` and hands it the data directly; it writes no files. It leaves the clipboard alone if its text has changed since Zite's copy.
 
 ## Limitations
 
-- Zotero needs to be open. With it closed, citations still show their numbers, but hover cards and the bibliography show plain link text until Zotero is back.
+- Zotero needs to be open, unless you add a Zotero API key so Zite can read your synced library from zotero.org. Without either, citations still show their numbers, but hover cards and the bibliography show plain link text until Zotero is back.
 - Desktop only.
 - So far tested only on macOS. See Known limitations for what should work elsewhere.
 

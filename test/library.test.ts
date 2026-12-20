@@ -379,3 +379,110 @@ test("listeners see the index ready when the first load lands", async () => {
   await index.refresh();
   assert.equal(readyInListener, true);
 });
+
+test("moving between two servers keeps each one's libraries, fetching only what changed", async () => {
+  const app = new FakeZotero();
+  app.put("", "AAAAAAAA", "Gut macrophages");
+  const web = new FakeZotero();
+  web.serverId = "web:1";
+  web.put("", "AAAAAAAA", "Gut macrophages");
+  const source: LibrarySource = {} as LibrarySource;
+  let current = app;
+  for (const m of ["groups", "versions", "topItems", "items", "recentItems", "server"] as const) {
+    (source as unknown as Record<string, unknown>)[m] = (...args: unknown[]) =>
+      (current[m] as (...a: unknown[]) => unknown).apply(current, args);
+  }
+  const index = new LibraryIndex(source);
+  await index.refresh();
+  current = web;
+  await index.refresh();
+  current = app;
+  app.calls = [];
+  await index.refresh();
+  assert.ok(!app.calls.some((c) => c.startsWith("topItems")), "the app's libraries come back without a full load");
+  current = web;
+  web.put("", "BBBBBBBB", "Lung macrophages");
+  web.calls = [];
+  await index.refresh();
+  assert.ok(!web.calls.some((c) => c.startsWith("topItems")), "the web's libraries come back without a full load");
+  assert.deepEqual(keys(index, "macrophages").sort(), ["/AAAAAAAA", "/BBBBBBBB"]);
+});
+
+test("a switch of server mid-refresh starts the refresh over on the new server", async () => {
+  const app = new FakeZotero();
+  app.put("", "AAAAAAAA", "Gut macrophages");
+  const web = new FakeZotero();
+  web.serverId = "web:1";
+  web.put("", "BBBBBBBB", "Lung macrophages");
+  let current = app;
+  const source = {
+    groups: () => current.groups(),
+    versions: async (g: string | null, since: number | null) => {
+      const answer = await current.versions(g, since);
+      // The app goes away during this request, and the client answers from the web instead.
+      if (current === app && switchNow) {
+        current = web;
+        return web.versions(g, null);
+      }
+      return answer;
+    },
+    topItems: (g: string | null, s: number, l: number) => current.topItems(g, s, l),
+    items: (g: string | null, k: string[]) => current.items(g, k),
+    recentItems: (g: string | null, l: number) => current.recentItems(g, l),
+    server: () => current.server(),
+  } satisfies LibrarySource;
+  let switchNow = false;
+  const index = new LibraryIndex(source);
+  await index.refresh();
+  switchNow = true;
+  await index.refresh();
+  assert.deepEqual(keys(index, "macrophages"), ["/BBBBBBBB"]);
+});
+
+test("sourceChanged() during a refresh runs another one after it", async () => {
+  const z = new FakeZotero();
+  z.put("", "AAAAAAAA", "Gut macrophages");
+  const index = new LibraryIndex(z);
+  const first = index.refresh();
+  const second = index.sourceChanged();
+  await Promise.all([first, second]);
+  assert.equal(z.calls.filter((c) => c === "groups").length, 2);
+});
+
+test("the first switch to a new server keeps searching the old entries while it loads", async () => {
+  const app = new FakeZotero();
+  app.put("", "AAAAAAAA", "Gut macrophages");
+  const web = new FakeZotero();
+  web.serverId = "web:1";
+  web.put("", "AAAAAAAA", "Gut macrophages");
+  let current = app;
+  let seenDuringLoad: string[] | null = null;
+  const index = new LibraryIndex({
+    groups: () => current.groups(),
+    versions: (g, s) => current.versions(g, s),
+    topItems: async (g, s, l) => {
+      if (current === web) seenDuringLoad ??= keys(index, "macrophages");
+      return current.topItems(g, s, l);
+    },
+    items: (g, k) => current.items(g, k),
+    recentItems: (g, l) => current.recentItems(g, l),
+    server: () => current.server(),
+  });
+  await index.refresh();
+  current = web;
+  await index.refresh();
+  assert.deepEqual(seenDuringLoad, ["/AAAAAAAA"]);
+  assert.deepEqual(keys(index, "macrophages"), ["/AAAAAAAA"]);
+});
+
+test("a refresh asked for by sourceChanged() runs even when the one under way fails", async () => {
+  const z = new FakeZotero();
+  z.put("", "AAAAAAAA", "Gut macrophages");
+  const index = new LibraryIndex(z);
+  z.down = true;
+  const first = index.refresh();
+  const second = index.sourceChanged();
+  z.down = false;
+  await Promise.all([first, second]);
+  assert.deepEqual(keys(index, "macrophages"), ["/AAAAAAAA"]);
+});

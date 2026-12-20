@@ -6,6 +6,10 @@ Each pull request that changes what users see or do adds a line under **Unreleas
 
 ## [Unreleased]
 
+### Added
+
+- Zite can read your synced library from zotero.org when the Zotero app isn't running. Add a read-only Zotero API key in the new **Zotero connection** settings; Obsidian keeps it in its secret storage. "Zotero web" shows in the status bar while Zite reads from the web, and it goes back to the app once it's open. **Read Zotero from** can also be set to the app only or the web only. ([#34])
+
 ### Fixed
 
 - The **Copy key** button on bibliography entries no longer uses the CSS `all` property, which Obsidian's directory review disallows. It looks the same as before. ([#31])
@@ -92,4 +96,5 @@ These matter only if you installed a development build.
 [#30]: https://github.com/jowch/Zite/pull/30
 [#31]: https://github.com/jowch/Zite/pull/31
 [#33]: https://github.com/jowch/Zite/pull/33
+[#34]: https://github.com/jowch/Zite/pull/34
 [#37]: https://github.com/jowch/Zite/pull/37
