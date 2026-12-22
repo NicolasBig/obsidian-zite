@@ -15,7 +15,7 @@
     "lint:css": "stylelint --max-warnings 0 styles.css",
     "test:e2e": "tsc -noEmit -skipLibCheck -p test/e2e && wdio run ./wdio.conf.mts"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "@codemirror/language": "^6.10.0",
     "@codemirror/state": "^6.5.0",
