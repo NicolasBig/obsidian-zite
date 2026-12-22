@@ -24,7 +24,7 @@ const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
   // MIT asks that the notice travel with every copy, and the release ships main.js alone.
-  banner: { js: "/*! Zite+, a fork of Zite. Zite: MIT License, Copyright (c) 2026 Jonathan Chen. Changes: MITNC-1.0, Copyright (c) 2026 Nicolas Bigot. See LICENSE: https://github.com/NicolasBig/obsidian-zite */" },
+  banner: { js: "/*! Zite+, a fork of Zite. MIT License. Copyright (c) 2026 Jonathan Chen. Fork by NicolasBig: https://github.com/NicolasBig/obsidian-zite */" },
   external: [
     "obsidian",
     "electron",
